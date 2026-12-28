@@ -168,3 +168,22 @@
   display: inline-block;
   animation: numberPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes plusOneFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.88);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+
+.animate-plus-one {
+  animation: plusOneFloat 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

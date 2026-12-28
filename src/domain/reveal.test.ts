@@ -131,14 +131,19 @@ describe('buildTallyTimeline', () => {
     expect(last.totalVotes).toBe(12);
     expect(last.counts).toEqual(counts);
 
-    // Total duration stays within the 4s - 8s sweet spot
-    expect(last.atMs).toBeGreaterThanOrEqual(4000);
-    expect(last.atMs).toBeLessThanOrEqual(8000);
+    // Total duration stays within the 5s - 8.5s dramatic sweet spot
+    expect(last.atMs).toBeGreaterThanOrEqual(5000);
+    expect(last.atMs).toBeLessThanOrEqual(8500);
+    expect(last.lastOptionId).toBe('optA');
 
-    // Final 3 ticks are noticeably slower than earlier ticks
+    // Final 4 ticks are noticeably slower than earlier ticks
     const earlyGap = timeline[2].atMs - timeline[1].atMs;
     const finalGap = last.atMs - timeline[timeline.length - 2].atMs;
     expect(finalGap).toBeGreaterThan(earlyGap);
+
+    // Act 1 dark-horse suspense: winner (optA) does NOT dominate immediately at tick 3
+    const earlyFrame = timeline[3];
+    expect(earlyFrame.counts.optA ?? 0).toBeLessThanOrEqual(1);
   });
 
   it('handles zero votes gracefully with a single terminal frame', () => {

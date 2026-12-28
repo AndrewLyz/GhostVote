@@ -13,6 +13,8 @@ interface VerticalBarChartProps {
   liveTally?: boolean;
   isFinal?: boolean;
   scaleMax?: number;
+  lastTickOptionId?: string;
+  tickSequence?: number;
   categoryLabel?: string;
   categoryTone?: CategoryTone;
 }
@@ -59,6 +61,8 @@ export function VerticalBarChart({
   liveTally = false,
   isFinal = true,
   scaleMax,
+  lastTickOptionId,
+  tickSequence = 0,
   categoryLabel = '',
   categoryTone,
 }: VerticalBarChartProps) {
@@ -114,12 +118,22 @@ export function VerticalBarChart({
           {barItems.map((item) => {
             const isLeader = item.rank === 1 && item.votes > 0;
             const highlightWinner = isLeader && isFinal;
+            const justScored =
+              liveTally && !isFinal && lastTickOptionId === item.optionId;
 
             return (
               <div
                 key={`stat-${item.optionId}`}
-                className="flex flex-col items-center justify-end text-center tabular-nums min-w-0"
+                className="relative flex flex-col items-center justify-end text-center tabular-nums min-w-0"
               >
+                {justScored && (
+                  <span
+                    key={`plus-${item.optionId}-${tickSequence}`}
+                    className={`pointer-events-none absolute -top-4 font-mono text-xs md:text-sm font-bold animate-plus-one ${tokens.text}`}
+                  >
+                    +1
+                  </span>
+                )}
                 <div className="h-[22px] flex items-center justify-center">
                   {highlightWinner ? (
                     <span
@@ -180,6 +194,8 @@ export function VerticalBarChart({
           {barItems.map((item, idx) => {
             const isLeader = item.rank === 1 && item.votes > 0;
             const highlightWinner = isLeader && isFinal;
+            const justScored =
+              liveTally && !isFinal && lastTickOptionId === item.optionId;
             const heightPercent =
               item.votes > 0 ? Math.max((item.votes / maxVotes) * 100, 3) : 0;
 
@@ -191,10 +207,12 @@ export function VerticalBarChart({
                 className="h-full flex justify-center min-w-0"
               >
                 <div
-                  className={`h-full w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
+                  className={`h-full w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-200 ${
                     highlightWinner
                       ? `bg-black/40 ${tokens.borderActive}`
-                      : 'bg-black/35 border-white/[0.06]'
+                      : justScored
+                        ? 'bg-white/[0.04] border-white/[0.22]'
+                        : 'bg-black/35 border-white/[0.06]'
                   }`}
                 >
                   <div

@@ -154,7 +154,7 @@ export function VotePage() {
         ? 1
         : settings.revealedStep;
       setSpoilerHoldGroup(holdIndex);
-      const timer = window.setTimeout(() => setSpoilerHoldGroup(null), 6500);
+      const timer = window.setTimeout(() => setSpoilerHoldGroup(null), 8200);
       return () => window.clearTimeout(timer);
     }
 

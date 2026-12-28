@@ -251,9 +251,9 @@ export function generateSimulatedVotes(
     for (const round of settings.rounds) {
       if (round.options.length === 0 || round.categories.length === 0) continue;
 
-      // Give a slight organic bias so results have natural leaders rather than flat ties
+      // Subtle organic weights across randomized contenders for close, exciting races
       const weightedPool = round.options.flatMap((opt, idx) => {
-        const weight = idx < 3 ? 3 : idx < 6 ? 2 : 1;
+        const weight = idx % 3 === 0 ? 2 : 1;
         return Array.from({ length: weight }, () => opt.id);
       });
 

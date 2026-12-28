@@ -161,6 +161,10 @@ export function TallyResultCard({
           liveTally={animate}
           isFinal={isFinished}
           scaleMax={finalMaxVotes}
+          lastTickOptionId={
+            animate && !isFinished ? currentFrame.lastOptionId : undefined
+          }
+          tickSequence={currentFrame.openedVotes}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
         />

@@ -327,39 +327,159 @@ function createSeededRandom(seed: string): () => number {
 }
 
 /**
- * Generates a deterministic ticket-by-ticket tally timeline from 0 votes to
- * final counts, keeping total duration around 5–6.5s with slower final 3 ticks
- * for live suspense.
+ * Generates a deterministic 3-Act suspense ticket-by-ticket tally timeline:
+ * - Act 1 (first ~35%): dark-horse / runner-up leads while holding back winner's votes
+ * - Act 2 (middle ~50%): tug-of-war lead changes between top contenders
+ * - Act 3 (final 4 ticks, slowed to 760ms each): dramatic finish sealing exact real totals
  */
 export function buildTallyTimeline(
   finalCounts: Record<string, number>,
   seed: string
 ): TallyFrame[] {
-  const tickets: string[] = [];
-  for (const [optionId, count] of Object.entries(finalCounts)) {
-    const safeCount = Math.max(0, Math.floor(count));
-    for (let i = 0; i < safeCount; i += 1) {
-      tickets.push(optionId);
-    }
-  }
+  const entries = Object.entries(finalCounts)
+    .map(([optionId, count]) => ({
+      optionId,
+      count: Math.max(0, Math.floor(count)),
+    }))
+    .filter((e) => e.count > 0)
+    .sort((a, b) =>
+      b.count !== a.count ? b.count - a.count : a.optionId.localeCompare(b.optionId)
+    );
 
-  const totalVotes = tickets.length;
+  const totalVotes = entries.reduce((sum, e) => sum + e.count, 0);
   if (totalVotes === 0) {
     return [{ atMs: 0, openedVotes: 0, totalVotes: 0, counts: {} }];
   }
 
-  // Deterministic Fisher-Yates shuffle
   const rand = createSeededRandom(seed);
-  for (let i = tickets.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rand() * (i + 1));
-    [tickets[i], tickets[j]] = [tickets[j], tickets[i]];
+  const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  let tickets: string[];
+
+  if (entries.length === 1) {
+    tickets = Array.from({ length: totalVotes }, () => entries[0].optionId);
+  } else {
+    const remaining = new Map<string, number>(
+      entries.map((e) => [e.optionId, e.count])
+    );
+    const winnerId = entries[0].optionId;
+    const runnerUpId = entries[1].optionId;
+
+    const take = (id: string): boolean => {
+      const left = remaining.get(id) ?? 0;
+      if (left <= 0) return false;
+      remaining.set(id, left - 1);
+      return true;
+    };
+
+    // Reserve Act 3 finale (up to 4 ticks), ensuring winner seals the final tick
+    const finaleRev: string[] = [];
+    const finaleTarget = Math.min(4, totalVotes);
+    if (take(winnerId)) finaleRev.push(winnerId);
+    if (finaleRev.length < finaleTarget && take(runnerUpId)) {
+      finaleRev.push(runnerUpId);
+    }
+    if (finaleRev.length < finaleTarget && take(winnerId)) {
+      finaleRev.push(winnerId);
+    }
+    if (finaleRev.length < finaleTarget) {
+      const fallback = entries.find((e) => (remaining.get(e.optionId) ?? 0) > 0);
+      if (fallback && take(fallback.optionId)) {
+        finaleRev.push(fallback.optionId);
+      }
+    }
+    const act3 = finaleRev.reverse();
+
+    // Act 1 (~35% of non-finale votes): favor non-winners so dark horses lead early
+    const nonFinaleTotal = totalVotes - act3.length;
+    const act1Target = Math.floor(nonFinaleTotal * 0.35);
+    const act1Pool: string[] = [];
+    const winnerCapInAct1 = Math.max(
+      0,
+      Math.floor((remaining.get(winnerId) ?? 0) * 0.25)
+    );
+    let winnerUsedInAct1 = 0;
+
+    const nonWinnerTickets: string[] = [];
+    for (const [id, left] of remaining.entries()) {
+      if (id === winnerId) continue;
+      for (let i = 0; i < left; i += 1) nonWinnerTickets.push(id);
+    }
+    const shuffledNonWinners = shuffle(nonWinnerTickets);
+
+    for (let i = 0; i < act1Target; i += 1) {
+      const canAddWinner =
+        winnerUsedInAct1 < winnerCapInAct1 &&
+        (remaining.get(winnerId) ?? 0) > 0 &&
+        rand() < 0.2;
+      if (canAddWinner && take(winnerId)) {
+        act1Pool.push(winnerId);
+        winnerUsedInAct1 += 1;
+      } else if (shuffledNonWinners.length > 0) {
+        const nextId = shuffledNonWinners.pop()!;
+        if (take(nextId)) act1Pool.push(nextId);
+      } else if (take(winnerId)) {
+        act1Pool.push(winnerId);
+      }
+    }
+
+    // Act 2: tug-of-war interleaving between remaining winner votes & other votes
+    const runningAct2 = new Map<string, number>();
+    for (const id of act1Pool) {
+      runningAct2.set(id, (runningAct2.get(id) ?? 0) + 1);
+    }
+
+    const act2: string[] = [];
+    const otherPool: string[] = [];
+    for (const [id, left] of remaining.entries()) {
+      if (id === winnerId) continue;
+      for (let i = 0; i < left; i += 1) otherPool.push(id);
+    }
+    const shuffledOthers = shuffle(otherPool);
+    let winnerLeft = remaining.get(winnerId) ?? 0;
+
+    while (winnerLeft > 0 || shuffledOthers.length > 0) {
+      if (winnerLeft === 0) {
+        act2.push(shuffledOthers.pop()!);
+        continue;
+      }
+      if (shuffledOthers.length === 0) {
+        act2.push(winnerId);
+        winnerLeft -= 1;
+        continue;
+      }
+
+      const wScore = runningAct2.get(winnerId) ?? 0;
+      const rScore = runningAct2.get(runnerUpId) ?? 0;
+      // Bias toward whichever contender is trailing or tied to create lead swaps
+      const pickWinnerChance =
+        wScore < rScore ? 0.72 : wScore === rScore ? 0.52 : 0.3;
+      if (rand() < pickWinnerChance) {
+        act2.push(winnerId);
+        winnerLeft -= 1;
+        runningAct2.set(winnerId, wScore + 1);
+      } else {
+        const nextOther = shuffledOthers.pop()!;
+        act2.push(nextOther);
+        runningAct2.set(nextOther, (runningAct2.get(nextOther) ?? 0) + 1);
+      }
+    }
+
+    tickets = [...act1Pool, ...act2, ...act3];
   }
 
-  const slowTicks = Math.min(3, totalVotes);
+  const slowTicks = Math.min(4, totalVotes);
   const fastTicks = totalVotes - slowTicks;
-  const slowStepMs = 680;
+  const slowStepMs = 760;
   const targetFastDurationMs =
-    fastTicks > 0 ? Math.min(4400, Math.max(2400, fastTicks * 340)) : 0;
+    fastTicks > 0 ? Math.min(4800, Math.max(3000, fastTicks * 320)) : 0;
   const fastStepMs = fastTicks > 0 ? targetFastDurationMs / fastTicks : 0;
 
   const frames: TallyFrame[] = [
@@ -379,6 +499,7 @@ export function buildTallyTimeline(
       openedVotes: i + 1,
       totalVotes,
       counts: { ...running },
+      lastOptionId: optionId,
     });
   }
 

@@ -99,4 +99,5 @@ export interface TallyFrame {
   openedVotes: number;
   totalVotes: number;
   counts: Record<string, number>;
+  lastOptionId?: string;
 }
