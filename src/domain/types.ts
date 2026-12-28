@@ -1,0 +1,87 @@
+export type Phase = 'voting' | 'closed' | 'revealed';
+
+export type RevealMode = 'all' | 'step';
+
+export type RevealScope = 'category' | 'round' | 'all';
+
+export type RevealStyle = 'countdown' | 'tally';
+
+export interface OptionItem {
+  id: string;
+  name: string;
+}
+
+export interface CategoryConfig {
+  id: string;
+  label: string;
+  maxVotes: number;
+  allowDuplicateOption: boolean;
+}
+
+export interface RoundConfig {
+  id: string;
+  title: string;
+  options: OptionItem[];
+  categories: CategoryConfig[];
+  allowSameOptionAcrossCategories: boolean;
+}
+
+export interface EventSettings {
+  eventTitle: string;
+  phase: Phase;
+  currentRoundIndex: number;
+  revealMode: RevealMode;
+  revealScope: RevealScope;
+  revealStyle: RevealStyle;
+  revealedStep: number;
+  rounds: RoundConfig[];
+}
+
+/** categoryId -> chosen optionIds (length === category.maxVotes) */
+export type RoundSelections = Record<string, string[]>;
+
+export interface Ballot {
+  uid: string;
+  anonymousCode: string;
+  rounds: Record<string, RoundSelections>;
+  updatedAt?: number | null;
+}
+
+export interface RoundAggregate {
+  roundId: string;
+  voterCount: number;
+  categories: Record<string, Record<string, number>>;
+}
+
+export interface RevealStepItem {
+  stepIndex: number;
+  roundIndex: number;
+  roundId: string;
+  roundTitle: string;
+  categoryIndex: number;
+  categoryId: string;
+  categoryLabel: string;
+  maxVotes: number;
+}
+
+export interface RankedOptionResult {
+  optionId: string;
+  name: string;
+  votes: number;
+  percentage: number;
+  rank: number;
+}
+
+export interface RevealGroup {
+  groupIndex: number;
+  title: string;
+  subtitle: string;
+  steps: RevealStepItem[];
+}
+
+export interface TallyFrame {
+  atMs: number;
+  openedVotes: number;
+  totalVotes: number;
+  counts: Record<string, number>;
+}

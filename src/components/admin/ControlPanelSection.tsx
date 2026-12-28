@@ -1,0 +1,368 @@
+import { useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  Flame,
+  Lock,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Timer,
+  Users,
+} from 'lucide-react';
+import { buildRevealGroups, resolveRevealScope } from '../../domain/reveal';
+import type {
+  EventSettings,
+  Phase,
+  RevealScope,
+  RevealStyle,
+  RoundAggregate,
+} from '../../domain/types';
+
+type ControlPatch = Partial<
+  Pick<
+    EventSettings,
+    | 'phase'
+    | 'currentRoundIndex'
+    | 'revealMode'
+    | 'revealScope'
+    | 'revealStyle'
+    | 'revealedStep'
+  >
+>;
+
+interface ControlPanelSectionProps {
+  settings: EventSettings;
+  aggregates: Record<string, RoundAggregate>;
+  onUpdateControl: (patch: ControlPatch) => Promise<void>;
+}
+
+export function ControlPanelSection({
+  settings,
+  aggregates,
+  onUpdateControl,
+}: ControlPanelSectionProps) {
+  const [busy, setBusy] = useState(false);
+
+  const runAction = async (patch: ControlPatch) => {
+    setBusy(true);
+    try {
+      await onUpdateControl(patch);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const currentRound = settings.rounds[settings.currentRoundIndex];
+  const currentVoterCount = currentRound
+    ? aggregates[currentRound.id]?.voterCount ?? 0
+    : 0;
+
+  const revealScope = resolveRevealScope(settings);
+  const revealStyle: RevealStyle = settings.revealStyle ?? 'countdown';
+  const revealGroups = buildRevealGroups(settings.rounds, revealScope);
+  const nextGroup = revealGroups[settings.revealedStep];
+
+  const handlePhaseChange = (phase: Phase) => {
+    if (phase === 'revealed') {
+      return runAction({
+        phase: 'revealed',
+        revealedStep: revealScope === 'all' ? revealGroups.length : 0,
+      });
+    }
+    return runAction({ phase });
+  };
+
+  const handleRevealScopeChange = (nextScope: RevealScope) => {
+    const nextGroups = buildRevealGroups(settings.rounds, nextScope);
+    return runAction({
+      revealScope: nextScope,
+      revealMode: nextScope === 'all' ? 'all' : 'step',
+      revealedStep: nextScope === 'all' ? nextGroups.length : 0,
+    });
+  };
+
+  const handleRevealStyleChange = (nextStyle: RevealStyle) => {
+    return runAction({ revealStyle: nextStyle });
+  };
+
+  return (
+    <section className="space-y-5">
+      {/* Phase selector */}
+      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-medium">即時控場面板</h2>
+            <p className="text-xs text-[#A3A098]">
+              切換階段或輪次後，所有參與者手機與投影看板將即時同步
+            </p>
+          </div>
+          <a
+            href="#/results"
+            target="_blank"
+            rel="noreferrer"
+            className="px-3.5 py-2 rounded-xl bg-[#262623] hover:bg-[#31312D] text-xs font-medium flex items-center gap-1.5 transition-colors"
+          >
+            開啟投影看板 <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlePhaseChange('voting')}
+            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+              settings.phase === 'voting'
+                ? 'bg-[#6F9475]/20 border-[#6F9475] text-[#F5F4F0]'
+                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+            }`}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Play className="w-4 h-4 text-[#8BB892]" />
+              投票進行中
+            </div>
+            <p className="text-xs opacity-80">開放參與者對當前輪次投票</p>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlePhaseChange('closed')}
+            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+              settings.phase === 'closed'
+                ? 'bg-[#C99A52]/20 border-[#C99A52] text-[#F5F4F0]'
+                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+            }`}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Lock className="w-4 h-4 text-[#E0B36B]" />
+              全部截止（鎖定）
+            </div>
+            <p className="text-xs opacity-80">鎖定投票，準備進入開票</p>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlePhaseChange('revealed')}
+            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+              settings.phase === 'revealed'
+                ? 'bg-[#C96B5B]/20 border-[#C96B5B] text-[#F5F4F0]'
+                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+            }`}
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Sparkles className="w-4 h-4 text-[#E59284]" />
+              進入統一開票
+            </div>
+            <p className="text-xs opacity-80">於大螢幕與手機公開票數結果</p>
+          </button>
+        </div>
+      </div>
+
+      {/* Round switcher */}
+      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs text-[#726F68]">目前開放輪次</p>
+            <h3 className="text-lg font-medium mt-0.5">
+              第 {settings.currentRoundIndex + 1} / {settings.rounds.length} 輪：
+              {currentRound?.title ?? '—'}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#141413] border border-[#2B2B27] font-mono text-sm">
+            <Users className="w-4 h-4 text-[#6F9475]" />
+            <span>{currentVoterCount} 人已投本輪</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={busy || settings.currentRoundIndex <= 0}
+            onClick={() =>
+              runAction({
+                phase: 'voting',
+                currentRoundIndex: Math.max(0, settings.currentRoundIndex - 1),
+              })
+            }
+            className="py-3.5 rounded-xl bg-[#262623] hover:bg-[#31312D] disabled:opacity-35 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" /> 上一輪（可補投）
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              busy || settings.currentRoundIndex >= settings.rounds.length - 1
+            }
+            onClick={() =>
+              runAction({
+                phase: 'voting',
+                currentRoundIndex: Math.min(
+                  settings.rounds.length - 1,
+                  settings.currentRoundIndex + 1
+                ),
+              })
+            }
+            className="py-3.5 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] disabled:bg-[#262623] disabled:text-[#726F68] text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            切換下一輪 <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Reveal controls */}
+      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-5">
+        <div>
+          <h3 className="text-base font-medium">開票模式與揭曉控制</h3>
+          <p className="text-xs text-[#A3A098] mt-0.5">
+            自由搭配「揭曉單位」與「開票演出效果」，營造最適合現場的開票節奏
+          </p>
+        </div>
+
+        {/* Axis 1: Reveal Scope */}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-[#A3A098]">
+            1. 揭曉單位（要怎麼分段開？）
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {(
+              [
+                {
+                  id: 'category',
+                  title: '逐子題揭曉',
+                  desc: '一次開 1 個子題（例：先最佳、再最雷）',
+                },
+                {
+                  id: 'round',
+                  title: '逐輪次揭曉',
+                  desc: '一個輪次一個輪次開（同輪子題一起開）',
+                },
+                {
+                  id: 'all',
+                  title: '全部輪次一次開完',
+                  desc: '所有輪次與子題一次同時揭曉',
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={busy}
+                onClick={() => handleRevealScopeChange(opt.id)}
+                className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                  revealScope === opt.id
+                    ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
+                    : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                }`}
+              >
+                <p className="text-xs font-semibold">{opt.title}</p>
+                <p className="text-[11px] opacity-75 leading-snug">{opt.desc}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Axis 2: Reveal Style */}
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-[#A3A098]">
+            2. 開票演出效果（揭曉時怎麼演？）
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleRevealStyleChange('tally')}
+              className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                revealStyle === 'tally'
+                  ? 'bg-[#262623] border-[#C96B5B] text-[#F5F4F0]'
+                  : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Flame className="w-3.5 h-3.5 text-[#E59284]" />
+                逐張唱票開票（刺激推薦）
+              </div>
+              <p className="text-[11px] opacity-75 leading-snug">
+                從 0 票起逐張開票，長條圖與排名即時超車跳動，最後 3 票放慢拉滿懸念
+              </p>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleRevealStyleChange('countdown')}
+              className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                revealStyle === 'countdown'
+                  ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
+                  : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Timer className="w-3.5 h-3.5 text-[#8BB892]" />
+                3-2-1 倒數直接揭曉
+              </div>
+              <p className="text-[11px] opacity-75 leading-snug">
+                簡短 3-2-1 視覺倒數後，一次展開最終得票長條圖
+              </p>
+            </button>
+          </div>
+        </div>
+
+        {/* Stepper button when scope is category or round */}
+        {revealScope !== 'all' && (
+          <div className="space-y-3 pt-2 border-t border-[#2B2B27]">
+            <div className="flex items-center justify-between text-xs text-[#A3A098]">
+              <span>
+                目前進度：已揭曉{' '}
+                <strong className="font-mono text-[#EBE9E4]">
+                  {settings.revealedStep} / {revealGroups.length}
+                </strong>{' '}
+                {revealScope === 'round' ? '輪' : '個子題'}
+              </span>
+              {settings.revealedStep > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => runAction({ revealedStep: 0 })}
+                  className="text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> 歸零重開
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={
+                busy ||
+                settings.phase !== 'revealed' ||
+                settings.revealedStep >= revealGroups.length
+              }
+              onClick={() =>
+                runAction({
+                  revealedStep: Math.min(
+                    revealGroups.length,
+                    settings.revealedStep + 1
+                  ),
+                })
+              }
+              className="w-full py-4 rounded-xl bg-[#C96B5B] hover:bg-[#D47A6B] text-[#141413] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:bg-[#262623] disabled:text-[#726F68]"
+            >
+              <Eye className="w-4 h-4" />
+              {settings.phase !== 'revealed'
+                ? '請先切換至「進入統一開票」階段'
+                : nextGroup
+                  ? `揭曉下${revealScope === 'round' ? '一輪' : '一個子題'}：${nextGroup.title}`
+                  : '所有項目皆已揭曉完畢'}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
