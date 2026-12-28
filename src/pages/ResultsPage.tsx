@@ -210,6 +210,10 @@ export function ResultsPage() {
     visibleGroups.find((g) => g.groupIndex === focusedGroupIndex) ??
     visibleGroups[visibleGroups.length - 1];
 
+  const hasMultipleCharts = isSingleShot
+    ? (allGroups[0]?.steps.length ?? 0) > 1
+    : (activeGroup?.steps.length ?? 0) > 1;
+
   const lockViewportHeight =
     settings.phase === 'revealed' &&
     countdown === null &&
@@ -219,7 +223,9 @@ export function ResultsPage() {
     <div
       className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 py-4 md:px-10 md:py-5 ${
         lockViewportHeight
-          ? 'h-dvh overflow-hidden'
+          ? hasMultipleCharts
+            ? 'min-h-dvh lg:h-dvh lg:overflow-hidden'
+            : 'h-dvh overflow-hidden'
           : 'min-h-dvh'
       }`}
     >
@@ -580,7 +586,7 @@ export function ResultsPage() {
                 <div
                   className={`flex-1 min-h-0 ${
                     (allGroups[0]?.steps.length ?? 0) > 1
-                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6'
+                      ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6'
                       : 'flex flex-col'
                   }`}
                 >

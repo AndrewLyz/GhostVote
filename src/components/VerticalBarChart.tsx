@@ -176,9 +176,9 @@ export function VerticalBarChart({
                 </div>
               </div>
 
-              {/* Tall adaptive vertical bar track — fills all remaining vertical space */}
+              {/* Tall adaptive vertical bar track — fills all remaining vertical space without overflowing */}
               <div
-                className={`flex-1 min-h-[140px] w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
+                className={`flex-1 min-h-[64px] w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
                   highlightWinner
                     ? `bg-black/40 ${tokens.borderActive}`
                     : 'bg-black/35 border-white/[0.06]'
@@ -204,7 +204,7 @@ export function VerticalBarChart({
               </div>
 
               {/* Fixed-height candidate label — guarantees identical bar baseline for 1-line & 2-line names */}
-              <div className="h-[46px] md:h-[58px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center overflow-hidden">
+              <div className="h-[40px] md:h-[50px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center overflow-hidden">
                 <p
                   title={item.name}
                   className={`font-medium leading-tight break-words line-clamp-2 w-full ${nameSizeClass} ${
