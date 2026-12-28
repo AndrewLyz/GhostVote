@@ -1,5 +1,6 @@
 import type {
   EventSettings,
+  OptionItem,
   RankedOptionResult,
   RevealGroup,
   RevealScope,
@@ -34,13 +35,120 @@ export function flattenRevealSteps(rounds: RoundConfig[]): RevealStepItem[] {
 
 export function resolveRevealScope(settings: EventSettings): RevealScope {
   if (settings.revealScope) return settings.revealScope;
-  return settings.revealMode === 'all' ? 'all' : 'category';
+  return settings.revealMode === 'all' ? 'all' : 'combined-category';
+}
+
+export function isSingleShotRevealScope(scope: RevealScope): boolean {
+  return scope === 'all' || scope === 'combined-all';
+}
+
+function buildCombinedSteps(
+  rounds: RoundConfig[],
+  aggregates: Record<string, RoundAggregate> = {}
+): RevealStepItem[] {
+  interface Bucket {
+    label: string;
+    optionOrder: string[];
+    optionSet: Set<string>;
+    counts: Record<string, number>;
+    contributingRoundIds: Set<string>;
+    voterCount: number;
+    maxVotes: number;
+  }
+
+  const bucketOrder: string[] = [];
+  const buckets = new Map<string, Bucket>();
+
+  rounds.forEach((round) => {
+    const agg = aggregates[round.id];
+    round.categories.forEach((category) => {
+      const labelKey = category.label.trim() || category.id;
+      let bucket = buckets.get(labelKey);
+      if (!bucket) {
+        bucket = {
+          label: labelKey,
+          optionOrder: [],
+          optionSet: new Set<string>(),
+          counts: {},
+          contributingRoundIds: new Set<string>(),
+          voterCount: 0,
+          maxVotes: category.maxVotes,
+        };
+        buckets.set(labelKey, bucket);
+        bucketOrder.push(labelKey);
+      }
+
+      if (!bucket.contributingRoundIds.has(round.id)) {
+        bucket.contributingRoundIds.add(round.id);
+        bucket.voterCount += agg?.voterCount ?? 0;
+      }
+
+      const categoryCounts = agg?.categories?.[category.id] ?? {};
+      round.options.forEach((opt) => {
+        const optName = opt.name.trim() || opt.id;
+        if (!bucket.optionSet.has(optName)) {
+          bucket.optionSet.add(optName);
+          bucket.optionOrder.push(optName);
+          bucket.counts[optName] = 0;
+        }
+        bucket.counts[optName] += categoryCounts[opt.id] ?? 0;
+      });
+    });
+  });
+
+  return bucketOrder.map((key, idx) => {
+    const bucket = buckets.get(key)!;
+    const roundCount = bucket.contributingRoundIds.size;
+    const combinedOptions: OptionItem[] = bucket.optionOrder.map((name) => ({
+      id: name,
+      name,
+    }));
+
+    return {
+      stepIndex: idx + 1,
+      roundIndex: 0,
+      roundId: `combined-${idx + 1}`,
+      roundTitle: `全 ${roundCount} 輪合併累計`,
+      categoryIndex: idx,
+      categoryId: `combined-cat-${idx + 1}`,
+      categoryLabel: bucket.label,
+      maxVotes: bucket.maxVotes,
+      isCombined: true,
+      combinedOptions,
+      combinedCounts: bucket.counts,
+      combinedVoterCount: bucket.voterCount,
+    };
+  });
 }
 
 export function buildRevealGroups(
   rounds: RoundConfig[],
-  scope: RevealScope
+  scope: RevealScope,
+  aggregates: Record<string, RoundAggregate> = {}
 ): RevealGroup[] {
+  if (scope === 'combined-category' || scope === 'combined-all') {
+    const combinedSteps = buildCombinedSteps(rounds, aggregates);
+    if (combinedSteps.length === 0) return [];
+
+    if (scope === 'combined-all') {
+      return [
+        {
+          groupIndex: 1,
+          title: '全輪次合併開票總覽',
+          subtitle: `共 ${rounds.length} 輪合併・${combinedSteps.length} 個子題`,
+          steps: combinedSteps,
+        },
+      ];
+    }
+
+    return combinedSteps.map((step, idx) => ({
+      groupIndex: idx + 1,
+      title: step.categoryLabel,
+      subtitle: `${step.roundTitle}・揭曉進度 ${idx + 1} / ${combinedSteps.length}`,
+      steps: [step],
+    }));
+  }
+
   const allSteps = flattenRevealSteps(rounds);
 
   if (scope === 'all') {
@@ -48,7 +156,7 @@ export function buildRevealGroups(
     return [
       {
         groupIndex: 1,
-        title: '全場開票總覽',
+        title: '全場分輪開票總覽',
         subtitle: `共 ${rounds.length} 輪・${allSteps.length} 個子題`,
         steps: allSteps,
       },
@@ -78,13 +186,16 @@ export function buildRevealGroups(
   }));
 }
 
-export function getVisibleRevealGroups(settings: EventSettings): RevealGroup[] {
+export function getVisibleRevealGroups(
+  settings: EventSettings,
+  aggregates: Record<string, RoundAggregate> = {}
+): RevealGroup[] {
   if (settings.phase !== 'revealed') {
     return [];
   }
   const scope = resolveRevealScope(settings);
-  const groups = buildRevealGroups(settings.rounds, scope);
-  if (scope === 'all') {
+  const groups = buildRevealGroups(settings.rounds, scope, aggregates);
+  if (isSingleShotRevealScope(scope)) {
     return groups;
   }
   return groups.filter((g) => g.groupIndex <= settings.revealedStep);
@@ -99,16 +210,53 @@ export function isStepRevealed(
 }
 
 export function getVisibleRevealSteps(
-  settings: EventSettings
+  settings: EventSettings,
+  aggregates: Record<string, RoundAggregate> = {}
 ): RevealStepItem[] {
-  return getVisibleRevealGroups(settings).flatMap((g) => g.steps);
+  return getVisibleRevealGroups(settings, aggregates).flatMap((g) => g.steps);
+}
+
+export function resolveStepData(
+  settings: EventSettings,
+  step: RevealStepItem,
+  aggregates: Record<string, RoundAggregate>
+): { round: RoundConfig; aggregate: RoundAggregate | undefined } | null {
+  if (step.isCombined && step.combinedOptions) {
+    const syntheticRound: RoundConfig = {
+      id: step.roundId,
+      title: step.roundTitle,
+      allowSameOptionAcrossCategories: true,
+      options: step.combinedOptions,
+      categories: [
+        {
+          id: step.categoryId,
+          label: step.categoryLabel,
+          maxVotes: step.maxVotes,
+          allowDuplicateOption: false,
+        },
+      ],
+    };
+    const syntheticAggregate: RoundAggregate = {
+      roundId: step.roundId,
+      voterCount: step.combinedVoterCount ?? 0,
+      categories: {
+        [step.categoryId]: step.combinedCounts ?? {},
+      },
+    };
+    return { round: syntheticRound, aggregate: syntheticAggregate };
+  }
+
+  const round = settings.rounds[step.roundIndex];
+  if (!round) return null;
+  return { round, aggregate: aggregates[round.id] };
 }
 
 export function rankOptions(
   round: RoundConfig,
   categoryId: string,
   aggregate: RoundAggregate | undefined,
-  overrideCounts?: Record<string, number>
+  overrideCounts?: Record<string, number>,
+  options?: { preserveOrder?: boolean }
 ): RankedOptionResult[] {
   const categoryCounts =
     overrideCounts ?? aggregate?.categories?.[categoryId] ?? {};
@@ -130,24 +278,28 @@ export function rankOptions(
     };
   });
 
-  items.sort((a, b) => {
+  const sorted = [...items].sort((a, b) => {
     if (b.votes !== a.votes) return b.votes - a.votes;
     return a.originalIndex - b.originalIndex;
   });
 
+  const rankByOptionId = new Map<string, number>();
   let currentRank = 1;
-  return items.map((item, idx) => {
-    if (idx > 0 && item.votes < items[idx - 1].votes) {
+  sorted.forEach((item, idx) => {
+    if (idx > 0 && item.votes < sorted[idx - 1].votes) {
       currentRank = idx + 1;
     }
-    return {
-      optionId: item.optionId,
-      name: item.name,
-      votes: item.votes,
-      percentage: item.percentage,
-      rank: currentRank,
-    };
+    rankByOptionId.set(item.optionId, currentRank);
   });
+
+  const outputSource = options?.preserveOrder ? items : sorted;
+  return outputSource.map((item) => ({
+    optionId: item.optionId,
+    name: item.name,
+    votes: item.votes,
+    percentage: item.percentage,
+    rank: rankByOptionId.get(item.optionId) ?? 1,
+  }));
 }
 
 function hashSeed(seed: string): number {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildTallyTimeline, rankOptions } from '../domain/reveal';
 import type { RoundAggregate, RoundConfig } from '../domain/types';
 import { ResultBarList } from './ResultBarList';
+import { VerticalBarChart } from './VerticalBarChart';
 
 interface TallyResultCardProps {
   round: RoundConfig;
@@ -12,6 +13,7 @@ interface TallyResultCardProps {
   animate: boolean;
   skipSignal: number;
   size?: 'compact' | 'projector';
+  chartVariant?: 'vertical' | 'horizontal';
   animationKey: string;
   onFinished?: () => void;
 }
@@ -25,6 +27,7 @@ export function TallyResultCard({
   animate,
   skipSignal,
   size = 'projector',
+  chartVariant = 'vertical',
   animationKey,
   onFinished,
 }: TallyResultCardProps) {
@@ -86,9 +89,10 @@ export function TallyResultCard({
         round,
         categoryId,
         aggregate,
-        animate ? currentFrame.counts : undefined
+        animate ? currentFrame.counts : undefined,
+        { preserveOrder: chartVariant === 'vertical' }
       ),
-    [round, categoryId, aggregate, animate, currentFrame.counts]
+    [round, categoryId, aggregate, animate, currentFrame.counts, chartVariant]
   );
 
   return (
@@ -117,19 +121,29 @@ export function TallyResultCard({
             </span>
           ) : (
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#6F9475]/15 border border-[#6F9475]/35 text-[#8BB892]">
-              已開完 · 共 {currentFrame.totalVotes} 票（{aggregate?.voterCount ?? 0} 人）
+              已開完 · 共 {currentFrame.totalVotes} 票（累計 {aggregate?.voterCount ?? 0} 人次）
             </span>
           )}
         </div>
       </div>
 
-      <ResultBarList
-        items={ranked}
-        size={size}
-        animationKey={animationKey}
-        liveTally={animate}
-        isFinal={isFinished}
-      />
+      {chartVariant === 'vertical' ? (
+        <VerticalBarChart
+          items={ranked}
+          size={size}
+          animationKey={animationKey}
+          liveTally={animate}
+          isFinal={isFinished}
+        />
+      ) : (
+        <ResultBarList
+          items={ranked}
+          size={size}
+          animationKey={animationKey}
+          liveTally={animate}
+          isFinal={isFinished}
+        />
+      )}
     </div>
   );
 }

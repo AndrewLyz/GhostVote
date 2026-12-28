@@ -6,7 +6,7 @@ export function createDefaultEventSettings(): EventSettings {
     phase: 'voting',
     currentRoundIndex: 0,
     revealMode: 'step',
-    revealScope: 'category',
+    revealScope: 'combined-category',
     revealStyle: 'tally',
     revealedStep: 0,
     rounds: [

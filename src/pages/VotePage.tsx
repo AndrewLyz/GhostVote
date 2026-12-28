@@ -28,8 +28,10 @@ import {
 } from '../domain/voting';
 import {
   getVisibleRevealGroups,
+  isSingleShotRevealScope,
   rankOptions,
   resolveRevealScope,
+  resolveStepData,
 } from '../domain/reveal';
 import type {
   Ballot,
@@ -131,9 +133,11 @@ export function VotePage() {
       style === 'tally' &&
       prevKey !== '' &&
       prevKey !== key &&
-      (scope === 'all' || settings.revealedStep > 0)
+      (isSingleShotRevealScope(scope) || settings.revealedStep > 0)
     ) {
-      const holdIndex = scope === 'all' ? 1 : settings.revealedStep;
+      const holdIndex = isSingleShotRevealScope(scope)
+        ? 1
+        : settings.revealedStep;
       setSpoilerHoldGroup(holdIndex);
       const timer = window.setTimeout(() => setSpoilerHoldGroup(null), 6500);
       return () => window.clearTimeout(timer);
@@ -298,7 +302,7 @@ export function VotePage() {
     }
   };
 
-  const visibleRevealGroups = getVisibleRevealGroups(settings);
+  const visibleRevealGroups = getVisibleRevealGroups(settings, aggregates);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#141413] text-[#EBE9E4]">
@@ -608,13 +612,16 @@ export function VotePage() {
                   return (
                     <div key={`group-${group.groupIndex}`} className="space-y-5">
                       {group.steps.map((step) => {
-                        const round = settings.rounds[step.roundIndex];
-                        if (!round) return null;
-                        const aggregate = aggregates[round.id];
+                        const resolved = resolveStepData(
+                          settings,
+                          step,
+                          aggregates
+                        );
+                        if (!resolved) return null;
                         const ranked = rankOptions(
-                          round,
+                          resolved.round,
                           step.categoryId,
-                          aggregate
+                          resolved.aggregate
                         );
 
                         return (
@@ -632,7 +639,9 @@ export function VotePage() {
                                 </h3>
                               </div>
                               <span className="text-xs text-[#A3A098] font-mono">
-                                共 {aggregate?.voterCount ?? 0} 人參與本輪
+                                {step.isCombined
+                                  ? `累計 ${resolved.aggregate?.voterCount ?? 0} 人次`
+                                  : `共 ${resolved.aggregate?.voterCount ?? 0} 人參與本輪`}
                               </span>
                             </div>
                             <ResultBarList

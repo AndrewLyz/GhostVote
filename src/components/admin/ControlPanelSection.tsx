@@ -12,7 +12,11 @@ import {
   Timer,
   Users,
 } from 'lucide-react';
-import { buildRevealGroups, resolveRevealScope } from '../../domain/reveal';
+import {
+  buildRevealGroups,
+  isSingleShotRevealScope,
+  resolveRevealScope,
+} from '../../domain/reveal';
 import type {
   EventSettings,
   Phase,
@@ -61,26 +65,36 @@ export function ControlPanelSection({
     : 0;
 
   const revealScope = resolveRevealScope(settings);
+  const isSingleShot = isSingleShotRevealScope(revealScope);
   const revealStyle: RevealStyle = settings.revealStyle ?? 'countdown';
-  const revealGroups = buildRevealGroups(settings.rounds, revealScope);
+  const revealGroups = buildRevealGroups(
+    settings.rounds,
+    revealScope,
+    aggregates
+  );
   const nextGroup = revealGroups[settings.revealedStep];
 
   const handlePhaseChange = (phase: Phase) => {
     if (phase === 'revealed') {
       return runAction({
         phase: 'revealed',
-        revealedStep: revealScope === 'all' ? revealGroups.length : 0,
+        revealedStep: isSingleShot ? revealGroups.length : 0,
       });
     }
     return runAction({ phase });
   };
 
   const handleRevealScopeChange = (nextScope: RevealScope) => {
-    const nextGroups = buildRevealGroups(settings.rounds, nextScope);
+    const nextGroups = buildRevealGroups(
+      settings.rounds,
+      nextScope,
+      aggregates
+    );
+    const singleShot = isSingleShotRevealScope(nextScope);
     return runAction({
       revealScope: nextScope,
-      revealMode: nextScope === 'all' ? 'all' : 'step',
-      revealedStep: nextScope === 'all' ? nextGroups.length : 0,
+      revealMode: singleShot ? 'all' : 'step',
+      revealedStep: singleShot ? nextGroups.length : 0,
     });
   };
 
@@ -225,27 +239,22 @@ export function ControlPanelSection({
         </div>
 
         {/* Axis 1: Reveal Scope */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <p className="text-xs font-medium text-[#A3A098]">
-            1. 揭曉單位（要怎麼分段開？）
+            1. 揭曉方式（跨輪合併總開票 ／ 分輪各自開票）
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {(
               [
                 {
-                  id: 'category',
-                  title: '逐子題揭曉',
-                  desc: '一次開 1 個子題（例：先最佳、再最雷）',
+                  id: 'combined-category',
+                  title: '跨輪合併・逐子題開票（推薦）',
+                  desc: '所有輪次票數加總在一起，每次全畫面單張超大直條圖開 1 個子題',
                 },
                 {
-                  id: 'round',
-                  title: '逐輪次揭曉',
-                  desc: '一個輪次一個輪次開（同輪子題一起開）',
-                },
-                {
-                  id: 'all',
-                  title: '全部輪次一次開完',
-                  desc: '所有輪次與子題一次同時揭曉',
+                  id: 'combined-all',
+                  title: '跨輪合併・全部子題同時開',
+                  desc: '所有輪次票數加總在一起，一次顯示所有子題直條圖',
                 },
               ] as const
             ).map((opt) => (
@@ -255,6 +264,43 @@ export function ControlPanelSection({
                 disabled={busy}
                 onClick={() => handleRevealScopeChange(opt.id)}
                 className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                  revealScope === opt.id
+                    ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
+                    : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                }`}
+              >
+                <p className="text-xs font-semibold">{opt.title}</p>
+                <p className="text-[11px] opacity-75 leading-snug">{opt.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {(
+              [
+                {
+                  id: 'category',
+                  title: '分輪・逐子題揭曉',
+                  desc: '不合併，依序開每輪的每個子題',
+                },
+                {
+                  id: 'round',
+                  title: '分輪・逐輪次揭曉',
+                  desc: '不合併，一個輪次一個輪次開',
+                },
+                {
+                  id: 'all',
+                  title: '分輪・全部一次開完',
+                  desc: '不合併，一次展開所有輪次結果',
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={busy}
+                onClick={() => handleRevealScopeChange(opt.id)}
+                className={`p-3 rounded-xl border text-left space-y-1 transition-colors ${
                   revealScope === opt.id
                     ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
                     : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
@@ -313,8 +359,8 @@ export function ControlPanelSection({
           </div>
         </div>
 
-        {/* Stepper button when scope is category or round */}
-        {revealScope !== 'all' && (
+        {/* Stepper button when scope is stepped */}
+        {!isSingleShot && (
           <div className="space-y-3 pt-2 border-t border-[#2B2B27]">
             <div className="flex items-center justify-between text-xs text-[#A3A098]">
               <span>

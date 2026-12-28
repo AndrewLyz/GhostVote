@@ -2,7 +2,12 @@ export type Phase = 'voting' | 'closed' | 'revealed';
 
 export type RevealMode = 'all' | 'step';
 
-export type RevealScope = 'category' | 'round' | 'all';
+export type RevealScope =
+  | 'combined-category'
+  | 'combined-all'
+  | 'category'
+  | 'round'
+  | 'all';
 
 export type RevealStyle = 'countdown' | 'tally';
 
@@ -62,6 +67,10 @@ export interface RevealStepItem {
   categoryId: string;
   categoryLabel: string;
   maxVotes: number;
+  isCombined?: boolean;
+  combinedOptions?: OptionItem[];
+  combinedCounts?: Record<string, number>;
+  combinedVoterCount?: number;
 }
 
 export interface RankedOptionResult {

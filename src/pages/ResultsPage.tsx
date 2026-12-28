@@ -18,7 +18,9 @@ import {
 import {
   buildRevealGroups,
   getVisibleRevealGroups,
+  isSingleShotRevealScope,
   resolveRevealScope,
+  resolveStepData,
 } from '../domain/reveal';
 import type { EventSettings, RoundAggregate } from '../domain/types';
 import { getVotingUrl } from '../utils/url';
@@ -81,7 +83,7 @@ export function ResultsPage() {
       return;
     }
 
-    if (scope === 'all') {
+    if (isSingleShotRevealScope(scope)) {
       if (prevPhase !== 'revealed' && style === 'tally') {
         setAnimateGroupIndex(1);
         setTallyRunning(true);
@@ -182,8 +184,9 @@ export function ResultsPage() {
   );
 
   const revealScope = resolveRevealScope(settings);
-  const allGroups = buildRevealGroups(settings.rounds, revealScope);
-  const visibleGroups = getVisibleRevealGroups(settings);
+  const isSingleShot = isSingleShotRevealScope(revealScope);
+  const allGroups = buildRevealGroups(settings.rounds, revealScope, aggregates);
+  const visibleGroups = getVisibleRevealGroups(settings, aggregates);
   const activeGroup =
     visibleGroups.find((g) => g.groupIndex === focusedGroupIndex) ??
     visibleGroups[visibleGroups.length - 1];
@@ -322,7 +325,7 @@ export function ResultsPage() {
                   {countdown}
                 </div>
               </div>
-            ) : revealScope !== 'all' ? (
+            ) : !isSingleShot ? (
               visibleGroups.length === 0 || !activeGroup ? (
                 <div className="text-center space-y-5 py-20">
                   <Sparkles className="w-14 h-14 mx-auto text-[#C99A52]" />
@@ -385,25 +388,22 @@ export function ResultsPage() {
                     }
                   >
                     {activeGroup.steps.map((step) => {
-                      const round = settings.rounds[step.roundIndex];
-                      if (!round) return null;
+                      const resolved = resolveStepData(
+                        settings,
+                        step,
+                        aggregates
+                      );
+                      if (!resolved) return null;
                       const shouldAnimate =
                         animateGroupIndex === activeGroup.groupIndex;
 
                       return (
-                        <div
-                          key={`${step.roundId}-${step.categoryId}`}
-                          className={
-                            activeGroup.steps.length > 1
-                              ? 'bg-[#181816] border border-[#2B2B27] rounded-2xl p-6'
-                              : ''
-                          }
-                        >
+                        <div key={`${step.roundId}-${step.categoryId}`}>
                           <TallyResultCard
-                            round={round}
+                            round={resolved.round}
                             categoryId={step.categoryId}
                             categoryLabel={step.categoryLabel}
-                            aggregate={aggregates[round.id]}
+                            aggregate={resolved.aggregate}
                             animate={shouldAnimate}
                             skipSignal={skipSignal}
                             size={
@@ -411,6 +411,7 @@ export function ResultsPage() {
                                 ? 'compact'
                                 : 'projector'
                             }
+                            chartVariant="vertical"
                             animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
                             onFinished={() => setTallyRunning(false)}
                           />
@@ -421,32 +422,56 @@ export function ResultsPage() {
                 </div>
               )
             ) : (
-              /* Reveal Scope: ALL */
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {allGroups[0]?.steps.map((step) => {
-                  const round = settings.rounds[step.roundIndex];
-                  if (!round) return null;
+              /* Reveal Scope: combined-all | all */
+              <div className="space-y-8">
+                {allGroups[0] && (
+                  <div className="space-y-1">
+                    <p className="text-base text-[#8BB892] font-medium">
+                      {allGroups[0].subtitle}
+                    </p>
+                    <h2 className="text-3xl md:text-4xl font-semibold">
+                      {allGroups[0].title}
+                    </h2>
+                  </div>
+                )}
+                <div
+                  className={
+                    (allGroups[0]?.steps.length ?? 0) > 1
+                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-8'
+                      : ''
+                  }
+                >
+                  {allGroups[0]?.steps.map((step) => {
+                    const resolved = resolveStepData(
+                      settings,
+                      step,
+                      aggregates
+                    );
+                    if (!resolved) return null;
 
-                  return (
-                    <section
-                      key={`${step.roundId}-${step.categoryId}`}
-                      className="bg-[#181816] border border-[#2B2B27] rounded-2xl p-6"
-                    >
-                      <TallyResultCard
-                        round={round}
-                        categoryId={step.categoryId}
-                        categoryLabel={step.categoryLabel}
-                        roundTitle={step.roundTitle}
-                        aggregate={aggregates[round.id]}
-                        animate={animateGroupIndex === 1}
-                        skipSignal={skipSignal}
-                        size="compact"
-                        animationKey={`all-${step.stepIndex}`}
-                        onFinished={() => setTallyRunning(false)}
-                      />
-                    </section>
-                  );
-                })}
+                    return (
+                      <section key={`${step.roundId}-${step.categoryId}`}>
+                        <TallyResultCard
+                          round={resolved.round}
+                          categoryId={step.categoryId}
+                          categoryLabel={step.categoryLabel}
+                          roundTitle={step.roundTitle}
+                          aggregate={resolved.aggregate}
+                          animate={animateGroupIndex === 1}
+                          skipSignal={skipSignal}
+                          size={
+                            (allGroups[0]?.steps.length ?? 0) > 1
+                              ? 'compact'
+                              : 'projector'
+                          }
+                          chartVariant="vertical"
+                          animationKey={`all-${step.stepIndex}`}
+                          onFinished={() => setTallyRunning(false)}
+                        />
+                      </section>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>
