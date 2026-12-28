@@ -40,6 +40,7 @@ export function ResultsPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [focusedGroupIndex, setFocusedGroupIndex] = useState<number>(0);
+  const [reviewRoundId, setReviewRoundId] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [animateGroupIndex, setAnimateGroupIndex] = useState<number | null>(
     null
@@ -93,6 +94,7 @@ export function ResultsPage() {
 
     prevRevealedStepRef.current = nextStep;
     prevPhaseRef.current = settings.phase;
+    setReviewRoundId(null);
 
     if (settings.phase !== 'revealed') {
       setCountdown(null);
@@ -210,9 +212,24 @@ export function ResultsPage() {
     visibleGroups.find((g) => g.groupIndex === focusedGroupIndex) ??
     visibleGroups[visibleGroups.length - 1];
 
-  const hasMultipleCharts = isSingleShot
-    ? (allGroups[0]?.steps.length ?? 0) > 1
-    : (activeGroup?.steps.length ?? 0) > 1;
+  const reviewRound = reviewRoundId
+    ? settings.rounds.find((r) => r.id === reviewRoundId) ?? null
+    : null;
+
+  const isAllRevealed =
+    settings.phase === 'revealed' &&
+    countdown === null &&
+    !tallyRunning &&
+    (isSingleShot ||
+      (allGroups.length > 0 && visibleGroups.length >= allGroups.length));
+
+  const showRoundReviewBar = isAllRevealed && settings.rounds.length > 1;
+
+  const hasMultipleCharts = reviewRound
+    ? reviewRound.categories.length > 1
+    : isSingleShot
+      ? (allGroups[0]?.steps.length ?? 0) > 1
+      : (activeGroup?.steps.length ?? 0) > 1;
 
   const lockViewportHeight =
     settings.phase === 'revealed' &&
@@ -383,7 +400,88 @@ export function ResultsPage() {
             key="phase-revealed"
             className="animate-stage-enter flex-1 flex flex-col min-h-0 gap-3"
           >
-            {countdown !== null ? (
+            {/* Post-Reveal Round Switcher Bar */}
+            {showRoundReviewBar && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                <span className="text-[11px] text-[#74716A] shrink-0 mr-1">
+                  檢視切換：
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReviewRoundId(null)}
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                    reviewRoundId === null
+                      ? 'bg-[#74A07D]/20 border-[#74A07D]/60 text-[#92BD9A] font-medium'
+                      : 'glass-pill text-[#A5A29A] hover:text-[#EEEDE8]'
+                  }`}
+                >
+                  {revealScope.startsWith('combined')
+                    ? '全輪合併總計'
+                    : '開票主畫面'}
+                </button>
+                {settings.rounds.map((r, idx) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setReviewRoundId(r.id)}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs border transition-colors tabular-nums ${
+                      reviewRoundId === r.id
+                        ? 'bg-white/[0.14] border-white/[0.3] text-[#F6F5F0] font-medium'
+                        : 'glass-pill text-[#A5A29A] hover:text-[#EEEDE8]'
+                    }`}
+                  >
+                    R{idx + 1} · {r.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {reviewRound ? (
+              <div
+                key={`review-round-${reviewRound.id}`}
+                className="flex-1 flex flex-col min-h-0 gap-3 animate-card-reveal"
+              >
+                <div className="flex items-baseline justify-between gap-3 shrink-0">
+                  <h2 className="text-xl md:text-2xl font-semibold text-[#F6F5F0]">
+                    {reviewRound.title}
+                  </h2>
+                  <p className="text-xs md:text-sm text-[#A5A29A] font-mono tabular-nums">
+                    本輪共 {aggregates[reviewRound.id]?.voterCount ?? 0} 人參與
+                  </p>
+                </div>
+                <div
+                  className={`flex-1 min-h-0 ${
+                    reviewRound.categories.length > 1
+                      ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6'
+                      : 'flex flex-col'
+                  }`}
+                >
+                  {reviewRound.categories.map((cat) => (
+                    <section
+                      key={`${reviewRound.id}-${cat.id}`}
+                      className="flex-1 min-h-0 flex flex-col"
+                    >
+                      <TallyResultCard
+                        round={reviewRound}
+                        categoryId={cat.id}
+                        categoryLabel={cat.label}
+                        categoryTone={cat.tone}
+                        aggregate={aggregates[reviewRound.id]}
+                        animate={false}
+                        skipSignal={0}
+                        size={
+                          reviewRound.categories.length > 1
+                            ? 'compact'
+                            : 'projector'
+                        }
+                        chartVariant="vertical"
+                        animationKey={`review-${reviewRound.id}-${cat.id}`}
+                      />
+                    </section>
+                  ))}
+                </div>
+              </div>
+            ) : countdown !== null ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-6">
                 <p className="text-2xl md:text-3xl text-[#A5A29A] tracking-widest">
                   即將揭曉：{activeGroup?.title}

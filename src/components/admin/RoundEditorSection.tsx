@@ -8,13 +8,21 @@ import {
   Copy,
   Loader2,
   Lock,
+  Minus,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
 } from 'lucide-react';
-import { createId, duplicateRound } from '../../domain/defaults';
+import {
+  createId,
+  duplicateRound,
+  syncRoundToOthers,
+  type RoundSyncMode,
+} from '../../domain/defaults';
 import { validateEventSettings } from '../../domain/voting';
+import { GlassModal } from '../GlassModal';
 import type {
   CategoryConfig,
   CategoryTone,
@@ -30,6 +38,70 @@ interface RoundEditorSectionProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
+function VoteCountInput({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: number;
+  disabled: boolean;
+  onChange: (next: number) => void;
+}) {
+  const [text, setText] = useState<string>(String(value));
+
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  const commit = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    const clamped = Number.isNaN(parsed)
+      ? 1
+      : Math.min(20, Math.max(1, parsed));
+    setText(String(clamped));
+    onChange(clamped);
+  };
+
+  return (
+    <div className="inline-flex items-center gap-1">
+      <button
+        type="button"
+        disabled={disabled || value <= 1}
+        onClick={() => onChange(Math.max(1, value - 1))}
+        aria-label="減少票數"
+        className="w-7 h-7 rounded-lg glass-pill hover:bg-white/[0.08] flex items-center justify-center disabled:opacity-30"
+      >
+        <Minus className="w-3.5 h-3.5" />
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        disabled={disabled}
+        value={text}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/[^\d]/g, '');
+          setText(digits);
+          const parsed = Number.parseInt(digits, 10);
+          if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 20) {
+            onChange(parsed);
+          }
+        }}
+        onBlur={() => commit(text)}
+        className="w-11 py-1 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-center font-mono tabular-nums text-sm text-[#EEEDE8] disabled:opacity-40"
+      />
+      <button
+        type="button"
+        disabled={disabled || value >= 20}
+        onClick={() => onChange(Math.min(20, value + 1))}
+        aria-label="增加票數"
+        className="w-7 h-7 rounded-lg glass-pill hover:bg-white/[0.08] flex items-center justify-center disabled:opacity-30"
+      >
+        <Plus className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export function RoundEditorSection({
   settings,
   aggregates,
@@ -41,6 +113,7 @@ export function RoundEditorSection({
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [syncSourceIndex, setSyncSourceIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -146,6 +219,30 @@ export function RoundEditorSection({
       return { ...prev, rounds: nextRounds };
     });
     setSaveNotice(null);
+  };
+
+  const handleSyncToOthers = (mode: RoundSyncMode) => {
+    if (syncSourceIndex === null) return;
+    const lockedSet = new Set(
+      draft.rounds.filter((r) => isRoundLocked(r.id)).map((r) => r.id)
+    );
+    const result = syncRoundToOthers(
+      draft.rounds,
+      syncSourceIndex,
+      mode,
+      lockedSet
+    );
+    setDraft((prev) => ({ ...prev, rounds: result.rounds }));
+    setSyncSourceIndex(null);
+    const label =
+      mode === 'options-only' ? '候選名單' : '候選名單與子題規則';
+    setSaveNotice(
+      `已將${label}同步至其他 ${result.updatedCount} 個輪次${
+        result.skippedCount > 0
+          ? `（自動略過 ${result.skippedCount} 個已有票數之鎖定輪次）`
+          : ''
+      }，記得點擊下方「儲存設定並同步至全場」！`
+    );
   };
 
   const deleteRound = (index: number) => {
@@ -261,6 +358,16 @@ export function RoundEditorSection({
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  {draft.rounds.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setSyncSourceIndex(roundIndex)}
+                      title="將本輪的候選名單或子題同步套用到其他輪次"
+                      className="px-2.5 py-2 rounded-lg glass-pill hover:bg-white/[0.08] text-xs text-[#92BD9A] hover:text-[#B4DDBB] flex items-center gap-1 transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> 同步至其他輪
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => copyRound(roundIndex)}
@@ -479,26 +586,17 @@ export function RoundEditorSection({
                               className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm text-[#EEEDE8]"
                             />
 
-                            <label className="flex items-center gap-2 text-xs text-[#A5A29A]">
-                              每人固定投
-                              <input
-                                type="number"
-                                min={1}
-                                max={20}
-                                disabled={locked}
+                            <div className="flex items-center gap-2 text-xs text-[#A5A29A]">
+                              <span>每人固定投</span>
+                              <VoteCountInput
                                 value={cat.maxVotes}
-                                onChange={(e) =>
-                                  updateCategory({
-                                    maxVotes: Math.max(
-                                      1,
-                                      Number.parseInt(e.target.value, 10) || 1
-                                    ),
-                                  })
+                                disabled={locked}
+                                onChange={(next) =>
+                                  updateCategory({ maxVotes: next })
                                 }
-                                className="w-16 px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/[0.08] text-center font-mono tabular-nums text-sm text-[#EEEDE8] disabled:opacity-40"
                               />
-                              票
-                            </label>
+                              <span>票</span>
+                            </div>
 
                             <label className="flex items-center gap-2 text-xs text-[#A5A29A] cursor-pointer">
                               <input
@@ -676,6 +774,61 @@ export function RoundEditorSection({
           </div>
         </div>
       </div>
+
+      {/* Sync Round To Others Modal */}
+      <GlassModal
+        open={syncSourceIndex !== null}
+        onClose={() => setSyncSourceIndex(null)}
+      >
+        {syncSourceIndex !== null && draft.rounds[syncSourceIndex] && (
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="text-lg font-medium text-[#F6F5F0]">
+                同步「{draft.rounds[syncSourceIndex].title}」到其他輪次
+              </h3>
+              <p className="text-xs text-[#A5A29A] leading-relaxed">
+                將套用到其他尚未鎖定的輪次（已有投票紀錄的輪次會自動跳過，各輪標題皆會保留）。
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => handleSyncToOthers('options-only')}
+                className="w-full p-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-left space-y-1 transition-colors"
+              >
+                <p className="text-sm font-semibold text-[#F6F5F0]">
+                  僅同步「共用候選名單（人選）」
+                </p>
+                <p className="text-xs text-[#A5A29A]">
+                  更新其他輪次的候選人名單，保留各輪原本的投票子題與票數設定
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSyncToOthers('options-and-categories')}
+                className="w-full p-4 rounded-xl bg-[#74A07D]/15 hover:bg-[#74A07D]/25 border border-[#74A07D]/45 text-left space-y-1 transition-colors"
+              >
+                <p className="text-sm font-semibold text-[#92BD9A]">
+                  同步「候選名單 ＋ 投票子題與規則」
+                </p>
+                <p className="text-xs text-[#A5A29A]">
+                  把本輪的人選、子題、票數與跨子題互斥規則完整套用到其他所有輪次
+                </p>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSyncSourceIndex(null)}
+              className="w-full py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium text-[#A5A29A]"
+            >
+              取消
+            </button>
+          </div>
+        )}
+      </GlassModal>
     </section>
   );
 }

@@ -35,21 +35,21 @@ function getCandidateNameClass(
   const dense = colCount >= 9;
 
   if (!isProjector) {
-    if (vLen <= 6 && !dense) return 'text-sm md:text-base';
-    if (vLen <= 12) return 'text-xs md:text-sm';
-    return 'text-[11px] md:text-xs';
+    if (vLen <= 6 && !dense) return 'text-xs md:text-sm';
+    if (vLen <= 12) return 'text-[11px] md:text-xs';
+    return 'text-[10px] md:text-[11px]';
   }
 
   if (dense) {
-    if (vLen <= 6) return 'text-sm md:text-lg';
-    if (vLen <= 10) return 'text-xs md:text-base';
-    return 'text-[11px] md:text-sm';
+    if (vLen <= 6) return 'text-xs md:text-base';
+    if (vLen <= 10) return 'text-[11px] md:text-sm';
+    return 'text-[10px] md:text-xs';
   }
 
-  if (vLen <= 6) return 'text-base md:text-2xl';
-  if (vLen <= 10) return 'text-sm md:text-xl';
-  if (vLen <= 16) return 'text-xs md:text-base';
-  return 'text-[11px] md:text-sm';
+  if (vLen <= 6) return 'text-sm md:text-xl';
+  if (vLen <= 10) return 'text-xs md:text-lg';
+  if (vLen <= 16) return 'text-xs md:text-sm';
+  return 'text-[11px] md:text-xs';
 }
 
 export function VerticalBarChart({
@@ -203,11 +203,11 @@ export function VerticalBarChart({
                 />
               </div>
 
-              {/* Fixed-height candidate label — guarantees identical bar baseline for 1-line & 2-line names */}
-              <div className="h-[40px] md:h-[50px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center overflow-hidden">
+              {/* Fixed-height candidate label — generous height so 2 lines never clip & baselines stay locked */}
+              <div className="h-[54px] md:h-[68px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center">
                 <p
                   title={item.name}
-                  className={`font-medium leading-tight break-words line-clamp-2 w-full ${nameSizeClass} ${
+                  className={`font-medium leading-[1.25] break-words line-clamp-2 w-full px-0.5 ${nameSizeClass} ${
                     highlightWinner ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'
                   }`}
                 >

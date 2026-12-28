@@ -82,3 +82,56 @@ export function duplicateRound(source: RoundConfig): RoundConfig {
     })),
   };
 }
+
+export type RoundSyncMode = 'options-only' | 'options-and-categories';
+
+export function syncRoundToOthers(
+  rounds: RoundConfig[],
+  sourceIndex: number,
+  mode: RoundSyncMode,
+  lockedRoundIds: Set<string>
+): { rounds: RoundConfig[]; updatedCount: number; skippedCount: number } {
+  const source = rounds[sourceIndex];
+  if (!source) {
+    return { rounds, updatedCount: 0, skippedCount: 0 };
+  }
+
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  const nextRounds = rounds.map((round, idx) => {
+    if (idx === sourceIndex) return round;
+    if (lockedRoundIds.has(round.id)) {
+      skippedCount += 1;
+      return round;
+    }
+
+    updatedCount += 1;
+    const clonedOptions = source.options.map((opt) => ({
+      id: createId('opt'),
+      name: opt.name,
+    }));
+
+    if (mode === 'options-only') {
+      return {
+        ...round,
+        options: clonedOptions,
+      };
+    }
+
+    return {
+      ...round,
+      allowSameOptionAcrossCategories: source.allowSameOptionAcrossCategories,
+      options: clonedOptions,
+      categories: source.categories.map((cat) => ({
+        id: createId('cat'),
+        label: cat.label,
+        maxVotes: cat.maxVotes,
+        allowDuplicateOption: cat.allowDuplicateOption,
+        ...(cat.tone ? { tone: cat.tone } : {}),
+      })),
+    };
+  });
+
+  return { rounds: nextRounds, updatedCount, skippedCount };
+}
