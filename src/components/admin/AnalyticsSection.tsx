@@ -95,7 +95,7 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
                 setFilterCategoryId(nextRound?.categories[0]?.id ?? '');
                 setFilterOptionId(nextRound?.options[0]?.id ?? '');
               }}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#141413] border border-[#31312D] text-sm text-[#EBE9E4] focus:border-[#6F9475] focus:outline-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/[0.08] text-sm text-[#EEEDE8] focus:border-[#74A07D] focus:outline-none"
             >
               {settings.rounds.map((r, i) => (
                 <option key={r.id} value={r.id}>
@@ -110,7 +110,7 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
             <select
               value={filterCategoryId}
               onChange={(e) => setFilterCategoryId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#141413] border border-[#31312D] text-sm text-[#EBE9E4] focus:border-[#6F9475] focus:outline-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/[0.08] text-sm text-[#EEEDE8] focus:border-[#74A07D] focus:outline-none"
             >
               {selectedRound?.categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -125,7 +125,7 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
             <select
               value={filterOptionId}
               onChange={(e) => setFilterOptionId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#141413] border border-[#31312D] text-sm text-[#EBE9E4] focus:border-[#6F9475] focus:outline-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/[0.08] text-sm text-[#EEEDE8] focus:border-[#74A07D] focus:outline-none"
             >
               {selectedRound?.options.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -166,18 +166,18 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
                 {crossAnalysis.distributions.map((dist) => (
                   <div
                     key={`${dist.roundId}-${dist.categoryId}`}
-                    className="bg-[#181816] border border-[#2B2B27] rounded-xl p-4 space-y-3"
+                    className="bg-white/[0.025] border border-white/[0.07] rounded-xl p-4 space-y-3"
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <div>
-                        <p className="text-[11px] text-[#726F68]">
+                        <p className="text-[11px] text-[#74716A]">
                           {dist.roundTitle}
                         </p>
-                        <h4 className="text-sm font-medium">
+                        <h4 className="text-sm font-medium text-[#F6F5F0]">
                           {dist.categoryLabel}
                         </h4>
                       </div>
-                      <span className="text-xs font-mono text-[#A3A098]">
+                      <span className="text-xs font-mono tabular-nums text-[#A5A29A]">
                         共 {dist.totalVotes} 票
                       </span>
                     </div>
@@ -186,16 +186,16 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
                       {dist.items.map((item) => (
                         <div key={item.optionId} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="truncate text-[#EBE9E4]">
+                            <span className="truncate text-[#EEEDE8]">
                               {item.name}
                             </span>
-                            <span className="font-mono text-[#A3A098] shrink-0 ml-2">
+                            <span className="font-mono tabular-nums text-[#A5A29A] shrink-0 ml-2">
                               {item.votes} 票 ({item.percentage.toFixed(1)}%)
                             </span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-[#141413] overflow-hidden">
+                          <div className="h-1.5 rounded-full bg-black/35 overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[#6F9475]"
+                              className="h-full rounded-full bg-[#74A07D]"
                               style={{ width: `${item.percentage}%` }}
                             />
                           </div>

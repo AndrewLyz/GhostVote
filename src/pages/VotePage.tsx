@@ -43,6 +43,7 @@ import type {
   RoundSelections,
 } from '../domain/types';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
+import { GlassModal } from '../components/GlassModal';
 import { ResultBarList } from '../components/ResultBarList';
 
 export function VotePage() {
@@ -338,11 +339,15 @@ export function VotePage() {
         <div className="max-w-lg mx-auto space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] tracking-[0.22em] uppercase text-[#74716A]">
-                GhostVote
+              <p className="text-[10px] tracking-[0.22em] uppercase text-[#74716A] truncate">
+                {settings.phase === 'voting' && currentRound
+                  ? `${settings.eventTitle} · ${currentRound.title}`
+                  : 'GhostVote'}
               </p>
               <h1 className="text-[15px] font-medium truncate text-[#EEEDE8]">
-                {settings.eventTitle}
+                {settings.phase === 'voting' && currentRound
+                  ? currentRound.title
+                  : settings.eventTitle}
               </h1>
             </div>
 
@@ -365,7 +370,7 @@ export function VotePage() {
 
           {/* Sticky Round Title + Category Progress Pills */}
           {showCategoryPills && currentRound && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
               {currentRound.categories.map((cat) => {
                 const count = selections[cat.id]?.length ?? 0;
                 const done = count === cat.maxVotes;
@@ -435,7 +440,7 @@ export function VotePage() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-6 pb-32">
+              <div className="space-y-6 pb-40">
                 <div className="space-y-1.5">
                   <h2 className="text-xl font-medium tracking-tight text-[#F6F5F0]">
                     {currentRound.title}
@@ -624,7 +629,7 @@ export function VotePage() {
                 )}
 
                 {/* Liquid Glass Sticky Bottom Action Bar */}
-                <div className="fixed bottom-0 inset-x-0 glass-bar border-t px-4 py-3.5 z-20">
+                <div className="fixed bottom-0 inset-x-0 glass-bar border-t px-4 pt-3.5 pb-safe z-20">
                   <div className="max-w-lg mx-auto space-y-2">
                     {!validation.valid &&
                       remainingStats.remainingVotes > 0 && (
@@ -784,9 +789,14 @@ export function VotePage() {
       </footer>
 
       {/* Liquid Glass Confirmation Modal */}
-      {confirmOpen && currentRound && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md glass-card border-white/[0.14] rounded-2xl p-6 space-y-5 animate-card-reveal">
+      <GlassModal
+        open={confirmOpen && Boolean(currentRound)}
+        onClose={() => setConfirmOpen(false)}
+        closeDisabled={submitting}
+        alignBottomOnMobile
+      >
+        {currentRound && (
+          <div className="space-y-5">
             <div className="space-y-1">
               <h3 className="text-lg font-medium text-[#F6F5F0]">
                 確認送出本輪投票？
@@ -816,7 +826,9 @@ export function VotePage() {
                     className="flex items-start justify-between gap-4 text-sm"
                   >
                     <span className="text-[#A5A29A] shrink-0 flex items-center gap-1.5">
-                      <span className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`} />
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`}
+                      />
                       {cat.label}
                     </span>
                     <span className="text-right font-medium text-[#F6F5F0]">
@@ -847,8 +859,8 @@ export function VotePage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </GlassModal>
     </div>
   );
 }

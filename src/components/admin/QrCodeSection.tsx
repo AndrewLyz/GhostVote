@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, Maximize2, X } from 'lucide-react';
 import { getVotingUrl } from '../../utils/url';
@@ -12,6 +12,15 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen]);
 
   const handleDownloadPng = () => {
     const canvas = canvasContainerRef.current?.querySelector('canvas');
@@ -36,8 +45,10 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
   return (
     <section className="glass-card rounded-2xl p-6 space-y-5 animate-stage-enter">
       <div className="space-y-1">
-        <h2 className="text-base font-medium">全場共用投票 QR Code</h2>
-        <p className="text-xs text-[#A3A098]">
+        <h2 className="text-base font-medium text-[#F6F5F0]">
+          全場共用投票 QR Code
+        </h2>
+        <p className="text-xs text-[#A5A29A]">
           所有輪次皆共用同一個網址與 QR Code，參與者掃碼一次即可同步跟隨所有輪次與開票。
         </p>
       </div>
@@ -45,19 +56,19 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
       <div className="flex flex-col sm:flex-row items-center gap-6">
         <div
           ref={canvasContainerRef}
-          className="bg-[#F5F4F0] p-4 rounded-2xl shrink-0"
+          className="bg-[#F6F5F0] p-4 rounded-2xl shrink-0"
         >
           <QRCodeCanvas
             value={votingUrl}
             size={200}
             level="H"
-            bgColor="#F5F4F0"
-            fgColor="#141413"
+            bgColor="#F6F5F0"
+            fgColor="#131312"
           />
         </div>
 
         <div className="flex-1 w-full space-y-3">
-          <div className="p-3 rounded-xl bg-[#141413] border border-[#2B2B27] font-mono text-xs text-[#A3A098] break-all">
+          <div className="p-3.5 rounded-xl bg-black/35 border border-white/[0.08] font-mono text-xs text-[#A5A29A] break-all">
             {votingUrl}
           </div>
 
@@ -65,25 +76,25 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="py-2.5 px-3 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+              className="py-2.5 px-3 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               <Download className="w-4 h-4" /> 下載 PNG
             </button>
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="py-2.5 px-3 rounded-xl bg-[#262623] hover:bg-[#31312D] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+              className="py-2.5 px-3 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
             >
               <Maximize2 className="w-4 h-4" /> 全螢幕投影
             </button>
             <button
               type="button"
               onClick={handleCopyUrl}
-              className="py-2.5 px-3 rounded-xl bg-[#262623] hover:bg-[#31312D] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+              className="py-2.5 px-3 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 text-[#8BB892]" /> 已複製
+                  <Check className="w-4 h-4 text-[#92BD9A]" /> 已複製
                 </>
               ) : (
                 <>
@@ -96,27 +107,32 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#141413] flex flex-col items-center justify-center p-8 space-y-6">
+        <div className="fixed inset-0 z-50 bg-[#131312] flex flex-col items-center justify-center p-8 space-y-6 animate-stage-enter">
           <button
             type="button"
             onClick={() => setModalOpen(false)}
-            className="absolute top-6 right-6 p-3 rounded-xl bg-[#1E1E1C] border border-[#31312D] hover:bg-[#262623]"
+            className="absolute top-6 right-6 p-3 rounded-xl glass-pill hover:bg-white/[0.08]"
             aria-label="關閉全螢幕 QR Code"
           >
             <X className="w-6 h-6" />
           </button>
 
-          <h3 className="text-3xl font-medium text-center">{eventTitle}</h3>
-          <div className="bg-[#F5F4F0] p-6 rounded-3xl">
+          <h3 className="text-3xl font-medium text-center text-[#F6F5F0]">
+            {eventTitle}
+          </h3>
+          <div className="bg-[#F6F5F0] p-6 rounded-3xl w-full max-w-[380px]">
             <QRCodeSVG
               value={votingUrl}
-              size={360}
+              size={340}
+              style={{ width: '100%', height: 'auto' }}
               level="H"
-              bgColor="#F5F4F0"
-              fgColor="#141413"
+              bgColor="#F6F5F0"
+              fgColor="#131312"
             />
           </div>
-          <p className="text-lg text-[#A3A098] font-mono">{votingUrl}</p>
+          <p className="text-base md:text-lg text-[#A5A29A] font-mono break-all text-center">
+            {votingUrl}
+          </p>
         </div>
       )}
     </section>

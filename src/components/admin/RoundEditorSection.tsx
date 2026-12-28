@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Loader2,
   Lock,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -35,13 +38,43 @@ export function RoundEditorSection({
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
 
+  const isDirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(settings),
+    [draft, settings]
+  );
+
   const isRoundLocked = (roundId: string) =>
     (aggregates[roundId]?.voterCount ?? 0) > 0;
+
+  const toggleCollapse = (roundId: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(roundId)) {
+        next.delete(roundId);
+      } else {
+        next.add(roundId);
+      }
+      return next;
+    });
+  };
+
+  const allCollapsed =
+    draft.rounds.length > 0 &&
+    draft.rounds.every((r) => collapsedIds.has(r.id));
+
+  const toggleAllCollapse = () => {
+    if (allCollapsed) {
+      setCollapsedIds(new Set());
+    } else {
+      setCollapsedIds(new Set(draft.rounds.map((r) => r.id)));
+    }
+  };
 
   const updateRound = (
     roundIndex: number,
@@ -115,7 +148,10 @@ export function RoundEditorSection({
       const nextRounds = prev.rounds.filter((_, i) => i !== index);
       return {
         ...prev,
-        currentRoundIndex: Math.min(prev.currentRoundIndex, nextRounds.length - 1),
+        currentRoundIndex: Math.min(
+          prev.currentRoundIndex,
+          nextRounds.length - 1
+        ),
         rounds: nextRounds,
       };
     });
@@ -142,10 +178,10 @@ export function RoundEditorSection({
   };
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 pb-28 animate-stage-enter">
       {/* Event Title */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-2.5">
-        <label className="text-xs font-medium text-[#A3A098] tracking-wide">
+      <div className="glass-card rounded-2xl p-5 space-y-2.5">
+        <label className="text-xs font-medium text-[#A5A29A] tracking-wide">
           活動總名稱
         </label>
         <input
@@ -156,25 +192,52 @@ export function RoundEditorSection({
             setSaveNotice(null);
           }}
           placeholder="例如：2026 年度團體賽現場票選"
-          className="w-full px-4 py-3 rounded-xl bg-[#141413] border border-[#31312D] focus:border-[#6F9475] focus:outline-none text-base"
+          className="w-full px-4 py-3 rounded-xl bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-base text-[#F6F5F0]"
         />
       </div>
 
+      {/* Rounds Toolbar */}
+      {draft.rounds.length > 1 && (
+        <div className="flex items-center justify-between text-xs text-[#A5A29A] px-1">
+          <span className="tabular-nums">共 {draft.rounds.length} 個輪次</span>
+          <button
+            type="button"
+            onClick={toggleAllCollapse}
+            className="hover:text-[#EEEDE8] transition-colors"
+          >
+            {allCollapsed ? '全部展開' : '全部收合'}
+          </button>
+        </div>
+      )}
+
       {/* Rounds List */}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {draft.rounds.map((round, roundIndex) => {
           const locked = isRoundLocked(round.id);
           const voterCount = aggregates[round.id]?.voterCount ?? 0;
+          const isCollapsed = collapsedIds.has(round.id);
 
           return (
             <div
               key={round.id}
-              className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-5"
+              className="glass-card rounded-2xl p-5 space-y-5"
             >
               {/* Round Header */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
-                  <span className="px-2.5 py-1 rounded-md bg-[#262623] text-xs font-mono text-[#A3A098] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleCollapse(round.id)}
+                    aria-label={isCollapsed ? '展開輪次' : '收合輪次'}
+                    className="p-1.5 rounded-lg glass-pill hover:bg-white/[0.08] text-[#A5A29A] shrink-0"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+                  <span className="px-2.5 py-1 rounded-md glass-pill text-xs font-mono tabular-nums text-[#A5A29A] shrink-0">
                     R{roundIndex + 1}
                   </span>
                   <input
@@ -186,7 +249,7 @@ export function RoundEditorSection({
                         title: e.target.value,
                       }))
                     }
-                    className="flex-1 px-3 py-2 rounded-lg bg-[#141413] border border-[#31312D] focus:border-[#6F9475] focus:outline-none text-sm font-medium"
+                    className="flex-1 px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm font-medium text-[#F6F5F0]"
                   />
                 </div>
 
@@ -195,7 +258,7 @@ export function RoundEditorSection({
                     type="button"
                     onClick={() => copyRound(roundIndex)}
                     title="複製此輪次（含候選名單與子題設定）"
-                    className="px-2.5 py-2 rounded-lg bg-[#262623] hover:bg-[#31312D] text-xs text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1 transition-colors"
+                    className="px-2.5 py-2 rounded-lg glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1 transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" /> 複製此輪
                   </button>
@@ -204,7 +267,7 @@ export function RoundEditorSection({
                     disabled={roundIndex === 0}
                     onClick={() => moveRound(roundIndex, -1)}
                     title="上移輪次"
-                    className="p-2 rounded-lg bg-[#262623] hover:bg-[#31312D] disabled:opacity-30"
+                    className="p-2 rounded-lg glass-pill hover:bg-white/[0.08] disabled:opacity-25"
                   >
                     <ArrowUp className="w-4 h-4" />
                   </button>
@@ -213,7 +276,7 @@ export function RoundEditorSection({
                     disabled={roundIndex === draft.rounds.length - 1}
                     onClick={() => moveRound(roundIndex, 1)}
                     title="下移輪次"
-                    className="p-2 rounded-lg bg-[#262623] hover:bg-[#31312D] disabled:opacity-30"
+                    className="p-2 rounded-lg glass-pill hover:bg-white/[0.08] disabled:opacity-25"
                   >
                     <ArrowDown className="w-4 h-4" />
                   </button>
@@ -222,285 +285,327 @@ export function RoundEditorSection({
                     disabled={locked || draft.rounds.length <= 1}
                     onClick={() => deleteRound(roundIndex)}
                     title={
-                      locked
-                        ? '本輪已有投票紀錄，無法刪除'
-                        : '刪除此輪次'
+                      locked ? '本輪已有投票紀錄，無法刪除' : '刪除此輪次'
                     }
-                    className="p-2 rounded-lg bg-[#262623] hover:bg-[#C96B5B]/20 text-[#C96B5B] disabled:opacity-30"
+                    className="p-2 rounded-lg glass-pill hover:bg-[#D67A6A]/20 text-[#E59789] disabled:opacity-25"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {locked && (
-                <div className="flex items-center gap-2 text-xs text-[#E0B36B] bg-[#C99A52]/10 border border-[#C99A52]/30 rounded-lg px-3 py-2">
-                  <Lock className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    本輪已有 {voterCount} 人投票：仍可修改顯示文字，但結構性變更（增刪選項、子題、票數規則）已鎖定，重置票數後即解鎖。
-                  </span>
-                </div>
-              )}
-
-              {/* Cross-category rule toggle */}
-              <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#181816] border border-[#2B2B27] cursor-pointer">
-                <div>
-                  <p className="text-sm font-medium">
-                    允許不同子題投給同一個候選項
-                  </p>
-                  <p className="text-xs text-[#726F68]">
-                    關閉（預設）時，已在「最佳」選取的選項在「最雷」會自動鎖定不可重複選擇
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  disabled={locked}
-                  checked={round.allowSameOptionAcrossCategories}
-                  onChange={(e) =>
-                    updateRound(roundIndex, (r) => ({
-                      ...r,
-                      allowSameOptionAcrossCategories: e.target.checked,
-                    }))
-                  }
-                  className="w-5 h-5 accent-[#6F9475] disabled:opacity-40"
-                />
-              </label>
-
-              {/* Options */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-medium uppercase tracking-wider text-[#A3A098]">
-                    共用候選名單（{round.options.length}）
-                  </h4>
-                  {!locked && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateRound(roundIndex, (r) => ({
-                          ...r,
-                          options: [
-                            ...r.options,
-                            {
-                              id: createId('opt'),
-                              name: `候選項 ${r.options.length + 1}`,
-                            },
-                          ],
-                        }))
-                      }
-                      className="text-xs text-[#8BB892] hover:underline flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> 新增候選項
-                    </button>
+              {isCollapsed ? (
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#A5A29A] pl-9 tabular-nums">
+                  <span>{round.options.length} 位候選人</span>
+                  <span>·</span>
+                  <span>{round.categories.length} 個子題</span>
+                  <span>·</span>
+                  <span>{voterCount} 人已投</span>
+                  {locked && (
+                    <span className="inline-flex items-center gap-1 text-[#E3B873]">
+                      <Lock className="w-3 h-3" /> 結構已鎖定
+                    </span>
                   )}
                 </div>
+              ) : (
+                <>
+                  {locked && (
+                    <div className="flex items-center gap-2 text-xs text-[#E3B873] bg-[#D4A459]/12 border border-[#D4A459]/30 rounded-xl px-3.5 py-2.5">
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        本輪已有 {voterCount}{' '}
+                        人投票：仍可修改顯示文字與色票，但結構性變更（增刪選項、子題、票數規則）已鎖定，重置票數後即解鎖。
+                      </span>
+                    </div>
+                  )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {round.options.map((option, optIdx) => (
-                    <div key={option.id} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={option.name}
-                        onChange={(e) =>
-                          updateRound(roundIndex, (r) => ({
-                            ...r,
-                            options: r.options.map((o, idx) =>
-                              idx === optIdx ? { ...o, name: e.target.value } : o
-                            ),
-                          }))
-                        }
-                        className="flex-1 px-3 py-2 rounded-lg bg-[#141413] border border-[#31312D] focus:border-[#6F9475] focus:outline-none text-sm"
-                      />
+                  {/* Cross-category rule toggle */}
+                  <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white/[0.025] border border-white/[0.07] cursor-pointer">
+                    <div>
+                      <p className="text-sm font-medium text-[#EEEDE8]">
+                        允許不同子題投給同一個候選項
+                      </p>
+                      <p className="text-xs text-[#74716A]">
+                        關閉（預設）時，已在「最佳」選取的選項在「最雷」會自動鎖定不可重複選擇
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      disabled={locked}
+                      checked={round.allowSameOptionAcrossCategories}
+                      onChange={(e) =>
+                        updateRound(roundIndex, (r) => ({
+                          ...r,
+                          allowSameOptionAcrossCategories: e.target.checked,
+                        }))
+                      }
+                      className="w-5 h-5 accent-[#74A07D] disabled:opacity-40"
+                    />
+                  </label>
+
+                  {/* Options */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-medium uppercase tracking-wider text-[#A5A29A] tabular-nums">
+                        共用候選名單（{round.options.length}）
+                      </h4>
                       {!locked && (
                         <button
                           type="button"
-                          disabled={round.options.length <= 1}
                           onClick={() =>
                             updateRound(roundIndex, (r) => ({
                               ...r,
-                              options: r.options.filter((_, idx) => idx !== optIdx),
+                              options: [
+                                ...r.options,
+                                {
+                                  id: createId('opt'),
+                                  name: `候選項 ${r.options.length + 1}`,
+                                },
+                              ],
                             }))
                           }
-                          className="p-2 rounded-lg bg-[#262623] hover:bg-[#C96B5B]/20 text-[#A3A098] hover:text-[#C96B5B] disabled:opacity-30"
+                          className="text-xs text-[#92BD9A] hover:underline flex items-center gap-1"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5" /> 新增候選項
                         </button>
                       )}
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Categories */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-medium uppercase tracking-wider text-[#A3A098]">
-                    投票子題（{round.categories.length}）
-                  </h4>
-                  {!locked && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateRound(roundIndex, (r) => ({
-                          ...r,
-                          categories: [
-                            ...r.categories,
-                            {
-                              id: createId('cat'),
-                              label: `新子題 ${r.categories.length + 1}`,
-                              maxVotes: 1,
-                              allowDuplicateOption: false,
-                            },
-                          ],
-                        }))
-                      }
-                      className="text-xs text-[#8BB892] hover:underline flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> 新增子題
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2.5">
-                  {round.categories.map((cat, catIdx) => {
-                    const updateCategory = (patch: Partial<CategoryConfig>) => {
-                      updateRound(roundIndex, (r) => ({
-                        ...r,
-                        categories: r.categories.map((c, idx) =>
-                          idx === catIdx ? { ...c, ...patch } : c
-                        ),
-                      }));
-                    };
-
-                    return (
-                      <div
-                        key={cat.id}
-                        className="p-3.5 rounded-xl bg-[#181816] border border-[#2B2B27] flex flex-wrap items-center gap-3"
-                      >
-                        <input
-                          type="text"
-                          value={cat.label}
-                          onChange={(e) =>
-                            updateCategory({ label: e.target.value })
-                          }
-                          placeholder="子題名稱"
-                          className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-[#141413] border border-[#31312D] focus:border-[#6F9475] focus:outline-none text-sm"
-                        />
-
-                        <label className="flex items-center gap-2 text-xs text-[#A3A098]">
-                          每人固定投
-                          <input
-                            type="number"
-                            min={1}
-                            max={20}
-                            disabled={locked}
-                            value={cat.maxVotes}
-                            onChange={(e) =>
-                              updateCategory({
-                                maxVotes: Math.max(
-                                  1,
-                                  Number.parseInt(e.target.value, 10) || 1
-                                ),
-                              })
-                            }
-                            className="w-16 px-2.5 py-1.5 rounded-lg bg-[#141413] border border-[#31312D] text-center font-mono text-sm text-[#EBE9E4] disabled:opacity-40"
-                          />
-                          票
-                        </label>
-
-                        <label className="flex items-center gap-2 text-xs text-[#A3A098] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            disabled={locked}
-                            checked={cat.allowDuplicateOption}
-                            onChange={(e) =>
-                              updateCategory({
-                                allowDuplicateOption: e.target.checked,
-                              })
-                            }
-                            className="w-4 h-4 accent-[#74A07D] disabled:opacity-40"
-                          />
-                          允許同子題重複投同一人
-                        </label>
-
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {round.options.map((option, optIdx) => (
                         <div
-                          className="flex items-center gap-1.5 text-xs text-[#A5A29A]"
-                          title="子題語意色（自動會依最佳／最雷關鍵字對應）"
+                          key={option.id}
+                          className="flex items-center gap-2"
                         >
-                          {(
-                            [
-                              { id: 'auto', label: '自動', swatch: 'bg-white/30' },
-                              { id: 'amber', label: '琥珀金', swatch: 'bg-[#D4A459]' },
-                              { id: 'coral', label: '珊瑚紅', swatch: 'bg-[#D67A6A]' },
-                              { id: 'sage', label: '翡翠綠', swatch: 'bg-[#74A07D]' },
-                            ] as const
-                          ).map((toneOpt) => {
-                            const active = (cat.tone ?? 'auto') === toneOpt.id;
-                            return (
-                              <button
-                                key={toneOpt.id}
-                                type="button"
-                                onClick={() =>
-                                  updateCategory({
-                                    tone: toneOpt.id as CategoryTone,
-                                  })
-                                }
-                                title={`強調色：${toneOpt.label}`}
-                                className={`px-2 py-1 rounded-md text-[11px] flex items-center gap-1 border transition-colors ${
-                                  active
-                                    ? 'bg-white/[0.1] border-white/[0.28] text-[#F6F5F0]'
-                                    : 'bg-transparent border-white/[0.06] text-[#74716A] hover:text-[#A5A29A]'
-                                }`}
-                              >
-                                <span
-                                  className={`w-2 h-2 rounded-full ${toneOpt.swatch}`}
-                                />
-                                {toneOpt.id === 'auto' ? '自動' : ''}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {!locked && (
-                          <button
-                            type="button"
-                            disabled={round.categories.length <= 1}
-                            onClick={() =>
+                          <input
+                            type="text"
+                            value={option.name}
+                            onChange={(e) =>
                               updateRound(roundIndex, (r) => ({
                                 ...r,
-                                categories: r.categories.filter(
-                                  (_, idx) => idx !== catIdx
+                                options: r.options.map((o, idx) =>
+                                  idx === optIdx
+                                    ? { ...o, name: e.target.value }
+                                    : o
                                 ),
                               }))
                             }
-                            className="p-2 rounded-lg bg-[#262623] hover:bg-[#C96B5B]/20 text-[#A3A098] hover:text-[#C96B5B] disabled:opacity-30 ml-auto"
+                            className="flex-1 px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm text-[#EEEDE8]"
+                          />
+                          {!locked && (
+                            <button
+                              type="button"
+                              disabled={round.options.length <= 1}
+                              onClick={() =>
+                                updateRound(roundIndex, (r) => ({
+                                  ...r,
+                                  options: r.options.filter(
+                                    (_, idx) => idx !== optIdx
+                                  ),
+                                }))
+                              }
+                              className="p-2 rounded-lg glass-pill hover:bg-[#D67A6A]/20 text-[#A5A29A] hover:text-[#E59789] disabled:opacity-25"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Categories */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-medium uppercase tracking-wider text-[#A5A29A] tabular-nums">
+                        投票子題（{round.categories.length}）
+                      </h4>
+                      {!locked && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRound(roundIndex, (r) => ({
+                              ...r,
+                              categories: [
+                                ...r.categories,
+                                {
+                                  id: createId('cat'),
+                                  label: `新子題 ${r.categories.length + 1}`,
+                                  maxVotes: 1,
+                                  allowDuplicateOption: false,
+                                },
+                              ],
+                            }))
+                          }
+                          className="text-xs text-[#92BD9A] hover:underline flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> 新增子題
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {round.categories.map((cat, catIdx) => {
+                        const updateCategory = (
+                          patch: Partial<CategoryConfig>
+                        ) => {
+                          updateRound(roundIndex, (r) => ({
+                            ...r,
+                            categories: r.categories.map((c, idx) =>
+                              idx === catIdx ? { ...c, ...patch } : c
+                            ),
+                          }));
+                        };
+
+                        return (
+                          <div
+                            key={cat.id}
+                            className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.07] flex flex-wrap items-center gap-3"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                            <input
+                              type="text"
+                              value={cat.label}
+                              onChange={(e) =>
+                                updateCategory({ label: e.target.value })
+                              }
+                              placeholder="子題名稱"
+                              className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm text-[#EEEDE8]"
+                            />
+
+                            <label className="flex items-center gap-2 text-xs text-[#A5A29A]">
+                              每人固定投
+                              <input
+                                type="number"
+                                min={1}
+                                max={20}
+                                disabled={locked}
+                                value={cat.maxVotes}
+                                onChange={(e) =>
+                                  updateCategory({
+                                    maxVotes: Math.max(
+                                      1,
+                                      Number.parseInt(e.target.value, 10) || 1
+                                    ),
+                                  })
+                                }
+                                className="w-16 px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/[0.08] text-center font-mono tabular-nums text-sm text-[#EEEDE8] disabled:opacity-40"
+                              />
+                              票
+                            </label>
+
+                            <label className="flex items-center gap-2 text-xs text-[#A5A29A] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                disabled={locked}
+                                checked={cat.allowDuplicateOption}
+                                onChange={(e) =>
+                                  updateCategory({
+                                    allowDuplicateOption: e.target.checked,
+                                  })
+                                }
+                                className="w-4 h-4 accent-[#74A07D] disabled:opacity-40"
+                              />
+                              允許同子題重複投同一人
+                            </label>
+
+                            <div
+                              className="flex items-center gap-1.5 text-xs text-[#A5A29A]"
+                              title="子題語意色（自動會依最佳／最雷關鍵字對應）"
+                            >
+                              {(
+                                [
+                                  {
+                                    id: 'auto',
+                                    label: '自動',
+                                    swatch: 'bg-white/30',
+                                  },
+                                  {
+                                    id: 'amber',
+                                    label: '琥珀金',
+                                    swatch: 'bg-[#D4A459]',
+                                  },
+                                  {
+                                    id: 'coral',
+                                    label: '珊瑚紅',
+                                    swatch: 'bg-[#D67A6A]',
+                                  },
+                                  {
+                                    id: 'sage',
+                                    label: '翡翠綠',
+                                    swatch: 'bg-[#74A07D]',
+                                  },
+                                ] as const
+                              ).map((toneOpt) => {
+                                const active =
+                                  (cat.tone ?? 'auto') === toneOpt.id;
+                                return (
+                                  <button
+                                    key={toneOpt.id}
+                                    type="button"
+                                    onClick={() =>
+                                      updateCategory({
+                                        tone: toneOpt.id as CategoryTone,
+                                      })
+                                    }
+                                    title={`強調色：${toneOpt.label}`}
+                                    className={`px-2 py-1 rounded-md text-[11px] flex items-center gap-1 border transition-colors ${
+                                      active
+                                        ? 'bg-white/[0.1] border-white/[0.28] text-[#F6F5F0]'
+                                        : 'bg-transparent border-white/[0.06] text-[#74716A] hover:text-[#A5A29A]'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-2 h-2 rounded-full ${toneOpt.swatch}`}
+                                    />
+                                    {toneOpt.id === 'auto' ? '自動' : ''}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {!locked && (
+                              <button
+                                type="button"
+                                disabled={round.categories.length <= 1}
+                                onClick={() =>
+                                  updateRound(roundIndex, (r) => ({
+                                    ...r,
+                                    categories: r.categories.filter(
+                                      (_, idx) => idx !== catIdx
+                                    ),
+                                  }))
+                                }
+                                className="p-2 rounded-lg glass-pill hover:bg-[#D67A6A]/20 text-[#A5A29A] hover:text-[#E59789] disabled:opacity-25 ml-auto"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Add Round + Validation + Save */}
+      {/* Add Round + Validation + Notice */}
       <div className="space-y-4">
         <button
           type="button"
           onClick={addRound}
-          className="w-full py-3.5 rounded-xl border border-dashed border-[#464640] hover:border-[#6F9475] text-sm text-[#A3A098] hover:text-[#EBE9E4] flex items-center justify-center gap-2 transition-colors"
+          className="w-full py-3.5 rounded-xl border border-dashed border-white/[0.16] hover:border-[#74A07D] text-sm text-[#A5A29A] hover:text-[#F6F5F0] flex items-center justify-center gap-2 transition-colors"
         >
           <Plus className="w-4 h-4" /> 新增一個輪次
         </button>
 
         {validationErrors.length > 0 && (
-          <div className="p-4 rounded-xl bg-[#C96B5B]/15 border border-[#C96B5B]/40 space-y-1">
+          <div className="p-4 rounded-xl bg-[#D67A6A]/15 border border-[#D67A6A]/40 space-y-1">
             {validationErrors.map((err, i) => (
-              <p key={i} className="text-xs text-[#E59284]">
+              <p key={i} className="text-xs text-[#E59789]">
                 • {err}
               </p>
             ))}
@@ -508,25 +613,61 @@ export function RoundEditorSection({
         )}
 
         {saveNotice && (
-          <div className="p-3.5 rounded-xl bg-[#6F9475]/15 border border-[#6F9475]/40 text-xs text-[#8BB892] flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-[#74A07D]/15 border border-[#74A07D]/40 text-xs text-[#92BD9A] flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             {saveNotice}
           </div>
         )}
+      </div>
 
-        <button
-          type="button"
-          disabled={saving}
-          onClick={handleSave}
-          className="w-full py-4 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-        >
-          {saving ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4" />
-          )}
-          儲存設定並同步至全場
-        </button>
+      {/* Sticky Bottom Save Bar */}
+      <div className="fixed bottom-0 inset-x-0 glass-bar border-t px-4 sm:px-6 pt-3.5 pb-safe z-20">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs">
+            {isDirty ? (
+              <span className="inline-flex items-center gap-1.5 text-[#E3B873]">
+                <span className="w-2 h-2 rounded-full bg-[#D4A459] animate-pulse" />
+                尚有未儲存的設定變更
+              </span>
+            ) : (
+              <span className="text-[#74716A]">所有設定皆已同步</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5 ml-auto">
+            {isDirty && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setDraft(settings);
+                  setValidationErrors([]);
+                  setSaveNotice(null);
+                }}
+                className="px-3.5 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> 還原變更
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className={`px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${
+                isDirty
+                  ? 'bg-[#74A07D] hover:bg-[#84B08D] text-[#131312]'
+                  : 'bg-white/[0.08] hover:bg-white/[0.12] text-[#EEEDE8] border border-white/[0.1]'
+              }`}
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              儲存設定並同步至全場
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   );

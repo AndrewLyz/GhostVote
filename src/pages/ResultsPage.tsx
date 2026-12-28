@@ -223,7 +223,9 @@ export function ResultsPage() {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-2 transition-colors"
+            className={`px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-2 transition-all ${
+              isFullscreen ? 'opacity-35 hover:opacity-100' : ''
+            }`}
           >
             {isFullscreen ? (
               <>
@@ -288,11 +290,12 @@ export function ResultsPage() {
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center glass-card rounded-3xl p-8 md:p-12 space-y-6">
-              <div className="bg-[#F6F5F0] p-6 rounded-2xl shadow-lg">
+            <div className="flex flex-col items-center justify-center glass-card rounded-3xl p-6 sm:p-8 md:p-12 space-y-6">
+              <div className="bg-[#F6F5F0] p-5 sm:p-6 rounded-2xl shadow-lg w-full max-w-[300px]">
                 <QRCodeSVG
                   value={votingUrl}
-                  size={300}
+                  size={256}
+                  style={{ width: '100%', height: 'auto' }}
                   level="M"
                   bgColor="#F6F5F0"
                   fgColor="#131312"
@@ -393,7 +396,7 @@ export function ResultsPage() {
                   {/* Top Frosted Reveal Progress Rail */}
                   {allGroups.length > 1 && (
                     <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                         {allGroups.map((group) => {
                           const isRevealed =
                             group.groupIndex <= visibleGroups.length;

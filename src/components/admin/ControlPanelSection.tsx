@@ -17,6 +17,7 @@ import {
   isSingleShotRevealScope,
   resolveRevealScope,
 } from '../../domain/reveal';
+import { GlassModal } from '../GlassModal';
 import type {
   EventSettings,
   Phase,
@@ -49,6 +50,7 @@ export function ControlPanelSection({
   onUpdateControl,
 }: ControlPanelSectionProps) {
   const [busy, setBusy] = useState(false);
+  const [confirmBackToVoting, setConfirmBackToVoting] = useState(false);
 
   const runAction = async (patch: ControlPatch) => {
     setBusy(true);
@@ -75,6 +77,10 @@ export function ControlPanelSection({
   const nextGroup = revealGroups[settings.revealedStep];
 
   const handlePhaseChange = (phase: Phase) => {
+    if (phase === 'voting' && settings.phase === 'revealed') {
+      setConfirmBackToVoting(true);
+      return Promise.resolve();
+    }
     if (phase === 'revealed') {
       return runAction({
         phase: 'revealed',
@@ -420,7 +426,7 @@ export function ControlPanelSection({
                   ),
                 })
               }
-              className="w-full py-4 rounded-xl bg-[#C96B5B] hover:bg-[#D47A6B] text-[#141413] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:bg-[#262623] disabled:text-[#726F68]"
+              className="w-full py-4 rounded-xl bg-[#D67A6A] hover:bg-[#E08A7B] text-[#131312] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:bg-white/[0.06] disabled:text-[#74716A]"
             >
               <Eye className="w-4 h-4" />
               {settings.phase !== 'revealed'
@@ -432,6 +438,44 @@ export function ControlPanelSection({
           </div>
         )}
       </div>
+
+      {/* Guard modal when switching from revealed back to voting */}
+      <GlassModal
+        open={confirmBackToVoting}
+        onClose={() => setConfirmBackToVoting(false)}
+        closeDisabled={busy}
+        borderClass="border-[#D4A459]/45"
+      >
+        <div className="space-y-4">
+          <h3 className="text-lg font-medium text-[#E3B873]">
+            確定要從「開票中」切回「投票進行中」嗎？
+          </h3>
+          <p className="text-xs text-[#A5A29A] leading-relaxed">
+            目前投影看板正在顯示開票結果，切回投票中會立即將全場大螢幕切換回 QR Code 畫面。
+          </p>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmBackToVoting(false)}
+              className="py-3 rounded-xl glass-pill hover:bg-white/[0.08] text-sm font-medium"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                await runAction({ phase: 'voting' });
+                setConfirmBackToVoting(false);
+              }}
+              className="py-3 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-sm font-semibold"
+            >
+              確認切回投票
+            </button>
+          </div>
+        </div>
+      </GlassModal>
     </section>
   );
 }

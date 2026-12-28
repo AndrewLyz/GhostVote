@@ -158,7 +158,7 @@ export function AdminPage() {
 
         {/* Navigation Tabs */}
         <nav className="border-b border-white/[0.07] px-4 sm:px-6 bg-[#181816]/80">
-          <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto">
+          <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto no-scrollbar">
             {(
               [
                 { id: 'control', label: '現場控場', icon: Sliders },
