@@ -98,8 +98,8 @@ export function AdminPage() {
 
   if (user === undefined) {
     return (
-      <div className="min-h-screen flex items-center justify-center gap-3 text-[#A3A098]">
-        <Loader2 className="w-6 h-6 animate-spin text-[#6F9475]" />
+      <div className="min-h-screen flex items-center justify-center gap-3 text-[#A5A29A]">
+        <Loader2 className="w-6 h-6 animate-spin text-[#74A07D]" />
         <span className="text-sm">正在檢查登入狀態…</span>
       </div>
     );
@@ -207,14 +207,14 @@ export function AdminPage() {
         {/* Main Content */}
         <main className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto space-y-6">
           {dataError && (
-            <div className="p-4 rounded-xl bg-[#C96B5B]/15 border border-[#C96B5B]/40 text-xs text-[#E59284]">
+            <div className="p-4 rounded-xl bg-[#D67A6A]/15 border border-[#D67A6A]/40 text-xs text-[#E59789]">
               讀取 Firestore 資料時發生錯誤：{dataError}（請確認 firestore.rules 已發布）
             </div>
           )}
 
           {settings === undefined ? (
-            <div className="py-20 flex items-center justify-center gap-3 text-[#A3A098]">
-              <Loader2 className="w-5 h-5 animate-spin text-[#6F9475]" />
+            <div className="py-20 flex items-center justify-center gap-3 text-[#A5A29A]">
+              <Loader2 className="w-5 h-5 animate-spin text-[#74A07D]" />
               <span className="text-sm">正在同步活動資料…</span>
             </div>
           ) : (
@@ -279,6 +279,10 @@ export function AdminPage() {
             </>
           )}
         </main>
+
+        <footer className="px-4 sm:px-6 py-4 text-center text-[11px] font-mono text-[#74716A] border-t border-white/[0.05]">
+          GhostVote · {__APP_VERSION__}
+        </footer>
 
         <GlassModal
           open={pendingTab !== null}

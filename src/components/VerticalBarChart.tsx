@@ -112,7 +112,11 @@ export function VerticalBarChart({
       )}
 
       {/* 3-Band Aligned Layout: Vote Header / Tall Bar Tracks (flex-1) / Auto-fit Baseline Labels */}
-      <div className="flex-1 min-h-0 flex flex-col">
+      <div
+        className={`flex-1 min-h-0 flex flex-col w-full ${
+          colCount <= 4 ? 'max-w-4xl mx-auto' : ''
+        }`}
+      >
         {/* Band 1: Compact Vote Stats */}
         <div className={`grid shrink-0 pb-1.5 ${gridGapClass}`} style={gridStyle}>
           {barItems.map((item) => {

@@ -179,7 +179,7 @@ export function AnalyticsSection({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="space-y-1.5 text-xs text-[#A3A098]">
+          <label className="space-y-1.5 text-xs text-[#A5A29A]">
             <span>輪次</span>
             <select
               value={filterRoundId}
@@ -201,7 +201,7 @@ export function AnalyticsSection({
             </select>
           </label>
 
-          <label className="space-y-1.5 text-xs text-[#A3A098]">
+          <label className="space-y-1.5 text-xs text-[#A5A29A]">
             <span>子題</span>
             <select
               value={filterCategoryId}
@@ -216,7 +216,7 @@ export function AnalyticsSection({
             </select>
           </label>
 
-          <label className="space-y-1.5 text-xs text-[#A3A098]">
+          <label className="space-y-1.5 text-xs text-[#A5A29A]">
             <span>投給此候選項的人</span>
             <select
               value={filterOptionId}
@@ -258,7 +258,7 @@ export function AnalyticsSection({
             </div>
 
             {crossAnalysis.distributions.length === 0 ? (
-              <p className="text-xs text-[#726F68]">
+              <p className="text-xs text-[#74716A]">
                 目前活動僅有 1 個子題，新增更多子題或輪次即可檢視交叉分佈。
               </p>
             ) : (

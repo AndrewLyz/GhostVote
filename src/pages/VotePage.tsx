@@ -757,6 +757,28 @@ export function VotePage() {
               </div>
             ) : (
               <div className="space-y-6">
+                {visibleRevealGroups.length > 2 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+                    {[...visibleRevealGroups].reverse().map((g) => (
+                      <button
+                        key={`jump-${g.groupIndex}`}
+                        type="button"
+                        onClick={() => {
+                          document
+                            .getElementById(`reveal-group-${g.groupIndex}`)
+                            ?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'start',
+                            });
+                        }}
+                        className="shrink-0 px-3 py-1.5 rounded-full glass-pill text-xs text-[#A5A29A] hover:text-[#EEEDE8] transition-colors"
+                      >
+                        {g.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {[...visibleRevealGroups].reverse().map((group) => {
                   const isHoldingSpoiler =
                     spoilerHoldGroup === group.groupIndex;
@@ -765,7 +787,8 @@ export function VotePage() {
                     return (
                       <section
                         key={`hold-${group.groupIndex}`}
-                        className="glass-card border-[#D4A459]/40 rounded-2xl p-6 text-center space-y-2.5 animate-card-reveal"
+                        id={`reveal-group-${group.groupIndex}`}
+                        className="scroll-mt-24 glass-card border-[#D4A459]/40 rounded-2xl p-6 text-center space-y-2.5 animate-card-reveal"
                       >
                         <Flame className="w-8 h-8 mx-auto text-[#E3B873] animate-pulse" />
                         <p className="text-xs text-[#A5A29A]">
@@ -782,7 +805,8 @@ export function VotePage() {
                   return (
                     <div
                       key={`group-${group.groupIndex}`}
-                      className="space-y-5 animate-card-reveal"
+                      id={`reveal-group-${group.groupIndex}`}
+                      className="scroll-mt-24 space-y-5 animate-card-reveal"
                     >
                       {group.steps.map((step) => {
                         const resolved = resolveStepData(
@@ -836,16 +860,19 @@ export function VotePage() {
         )}
       </main>
 
-      {/* Subtle footer with anonymousCode */}
-      <footer className="px-4 py-4 text-center text-xs text-[#74716A] border-t border-white/[0.05]">
+      {/* Subtle footer with anonymousCode & version */}
+      <footer className="px-4 py-4 text-center text-xs text-[#74716A] border-t border-white/[0.05] space-y-1">
         {anonymousCode && (
-          <span>
+          <div>
             匿名代號
             <strong className="font-mono text-[#A5A29A] font-medium ml-1.5 tracking-wider">
               {anonymousCode}
             </strong>
-          </span>
+          </div>
         )}
+        <div className="text-[10px] font-mono text-[#74716A]/80">
+          {__APP_VERSION__}
+        </div>
       </footer>
 
       {/* Liquid Glass Confirmation Modal */}

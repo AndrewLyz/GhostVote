@@ -26,6 +26,14 @@
     font-feature-settings: "tnum" on, "lnum" on;
     font-variant-numeric: tabular-nums;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgba(116, 160, 125, 0.65);
+    outline-offset: 2px;
+  }
 }
 
 /* Flat dark Liquid Glass surfaces — crisp 1px edge, subtle blur, zero waves/gradients */

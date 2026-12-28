@@ -263,15 +263,23 @@ export function ControlPanelSection({
       {/* Reveal controls */}
       <div className="glass-card rounded-2xl p-6 space-y-5">
         <div>
-          <h3 className="text-base font-medium">開票模式與揭曉控制</h3>
-          <p className="text-xs text-[#A3A098] mt-0.5">
+          <h3 className="text-base font-medium text-[#F6F5F0]">
+            開票模式與揭曉控制
+          </h3>
+          <p className="text-xs text-[#A5A29A] mt-0.5">
             自由搭配「揭曉單位」與「開票演出效果」，營造最適合現場的開票節奏
           </p>
         </div>
 
+        {settings.phase === 'revealed' && settings.revealedStep > 0 && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#D4A459]/12 border border-[#D4A459]/30 text-xs text-[#E3B873]">
+            目前正在開票中：切換「揭曉方式」會重設目前揭曉進度，請確認後再切換。
+          </div>
+        )}
+
         {/* Axis 1: Reveal Scope */}
         <div className="space-y-2.5">
-          <p className="text-xs font-medium text-[#A3A098]">
+          <p className="text-xs font-medium text-[#A5A29A]">
             1. 揭曉方式（跨輪合併總開票 ／ 分輪各自開票）
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -346,7 +354,7 @@ export function ControlPanelSection({
 
         {/* Axis 2: Reveal Style */}
         <div className="space-y-2">
-          <p className="text-xs font-medium text-[#A3A098]">
+          <p className="text-xs font-medium text-[#A5A29A]">
             2. 開票演出效果（揭曉時怎麼演？）
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -411,21 +419,28 @@ export function ControlPanelSection({
 
         {/* Stepper button when scope is stepped */}
         {!isSingleShot && (
-          <div className="space-y-3 pt-2 border-t border-[#2B2B27]">
-            <div className="flex items-center justify-between text-xs text-[#A3A098]">
+          <div className="space-y-3 pt-2 border-t border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A5A29A]">
               <span>
                 目前進度：已揭曉{' '}
-                <strong className="font-mono text-[#EBE9E4]">
+                <strong className="font-mono tabular-nums text-[#F6F5F0]">
                   {settings.revealedStep} / {revealGroups.length}
                 </strong>{' '}
                 {revealScope === 'round' ? '輪' : '個子題'}
+                <span className="ml-2 px-2 py-0.5 rounded-full glass-pill text-[11px] text-[#EEEDE8]">
+                  {revealStyle === 'tally'
+                    ? '懸念唱票'
+                    : revealStyle === 'election'
+                      ? '模擬選舉隨機'
+                      : '3-2-1 倒數'}
+                </span>
               </span>
               {settings.revealedStep > 0 && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => runAction({ revealedStep: 0 })}
-                  className="text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1"
+                  className="text-[#A5A29A] hover:text-[#F6F5F0] flex items-center gap-1"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> 歸零重開
                 </button>
