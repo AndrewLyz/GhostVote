@@ -49,6 +49,21 @@ export function ResultsPage() {
 
   const prevRevealedStepRef = useRef<number>(0);
   const prevPhaseRef = useRef<string>('');
+  const completedCardsRef = useRef<Set<string>>(new Set());
+
+  const handleCardFinished = (cardKey: string, totalInGroup: number) => {
+    completedCardsRef.current.add(cardKey);
+    if (completedCardsRef.current.size >= totalInGroup) {
+      setTallyRunning(false);
+      setAnimateGroupIndex(null);
+    }
+  };
+
+  const focusGroupForReview = (groupIndex: number) => {
+    setFocusedGroupIndex(groupIndex);
+    setAnimateGroupIndex(null);
+    setTallyRunning(false);
+  };
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -88,6 +103,7 @@ export function ResultsPage() {
 
     if (isSingleShotRevealScope(scope)) {
       if (prevPhase !== 'revealed' && style === 'tally') {
+        completedCardsRef.current = new Set();
         setAnimateGroupIndex(1);
         setTallyRunning(true);
         setSkipSignal(0);
@@ -110,6 +126,7 @@ export function ResultsPage() {
 
     if (nextStep > prevStep) {
       if (style === 'tally') {
+        completedCardsRef.current = new Set();
         setCountdown(null);
         setAnimateGroupIndex(nextStep);
         setTallyRunning(true);
@@ -213,6 +230,7 @@ export function ResultsPage() {
               onClick={() => {
                 setSkipSignal((s) => s + 1);
                 setTallyRunning(false);
+                setAnimateGroupIndex(null);
               }}
               className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#E3B873] flex items-center gap-1.5 transition-colors"
             >
@@ -408,7 +426,7 @@ export function ResultsPage() {
                               type="button"
                               disabled={!isRevealed}
                               onClick={() =>
-                                setFocusedGroupIndex(group.groupIndex)
+                                focusGroupForReview(group.groupIndex)
                               }
                               className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs md:text-sm border transition-all tabular-nums ${
                                 isFocused
@@ -437,7 +455,9 @@ export function ResultsPage() {
                             type="button"
                             disabled={activeGroup.groupIndex <= 1}
                             onClick={() =>
-                              setFocusedGroupIndex((i) => Math.max(1, i - 1))
+                              focusGroupForReview(
+                                Math.max(1, activeGroup.groupIndex - 1)
+                              )
                             }
                             aria-label="上一項已揭曉結果"
                             className="p-2.5 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
@@ -450,8 +470,11 @@ export function ResultsPage() {
                               activeGroup.groupIndex >= visibleGroups.length
                             }
                             onClick={() =>
-                              setFocusedGroupIndex((i) =>
-                                Math.min(visibleGroups.length, i + 1)
+                              focusGroupForReview(
+                                Math.min(
+                                  visibleGroups.length,
+                                  activeGroup.groupIndex + 1
+                                )
                               )
                             }
                             aria-label="下一項已揭曉結果"
@@ -507,7 +530,12 @@ export function ResultsPage() {
                               }
                               chartVariant="vertical"
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
-                              onFinished={() => setTallyRunning(false)}
+                              onFinished={() =>
+                                handleCardFinished(
+                                  `${step.roundId}-${step.categoryId}`,
+                                  activeGroup.steps.length
+                                )
+                              }
                             />
                           </div>
                         );
@@ -562,7 +590,12 @@ export function ResultsPage() {
                           }
                           chartVariant="vertical"
                           animationKey={`all-${step.stepIndex}`}
-                          onFinished={() => setTallyRunning(false)}
+                          onFinished={() =>
+                            handleCardFinished(
+                              `all-${step.stepIndex}`,
+                              allGroups[0]?.steps.length ?? 1
+                            )
+                          }
                         />
                       </section>
                     );
