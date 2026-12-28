@@ -210,20 +210,31 @@ export function ResultsPage() {
     visibleGroups.find((g) => g.groupIndex === focusedGroupIndex) ??
     visibleGroups[visibleGroups.length - 1];
 
+  const lockViewportHeight =
+    settings.phase === 'revealed' &&
+    countdown === null &&
+    (visibleGroups.length > 0 || isSingleShot);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#131312] text-[#EEEDE8] px-6 py-6 md:px-12 md:py-9">
-      {/* Top Bar */}
-      <header className="flex items-center justify-between gap-4 pb-6 border-b border-white/[0.07]">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.28em] text-[#74716A]">
+    <div
+      className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 py-4 md:px-10 md:py-5 ${
+        lockViewportHeight
+          ? 'h-dvh overflow-hidden'
+          : 'min-h-dvh'
+      }`}
+    >
+      {/* Compact Top Bar */}
+      <header className="flex items-center justify-between gap-4 pb-3.5 border-b border-white/[0.07] shrink-0">
+        <div className="min-w-0 flex items-baseline gap-3">
+          <p className="text-[10px] uppercase tracking-[0.26em] text-[#74716A] shrink-0 hidden sm:block">
             GhostVote
           </p>
-          <h1 className="text-2xl md:text-4xl font-medium tracking-tight mt-0.5 truncate text-[#F6F5F0]">
+          <h1 className="text-lg md:text-2xl font-medium tracking-tight truncate text-[#F6F5F0]">
             {settings.eventTitle}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {settings.phase === 'revealed' && tallyRunning && (
             <button
               type="button"
@@ -232,16 +243,16 @@ export function ResultsPage() {
                 setTallyRunning(false);
                 setAnimateGroupIndex(null);
               }}
-              className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#E3B873] flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs md:text-sm text-[#E3B873] flex items-center gap-1.5 transition-colors"
             >
-              <FastForward className="w-4 h-4" /> 略過動畫
+              <FastForward className="w-3.5 h-3.5" /> 略過動畫
             </button>
           )}
 
           <button
             type="button"
             onClick={toggleFullscreen}
-            className={`px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-2 transition-all ${
+            className={`px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs md:text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-all ${
               isFullscreen ? 'opacity-35 hover:opacity-100' : ''
             }`}
           >
@@ -259,7 +270,11 @@ export function ResultsPage() {
       </header>
 
       {/* Main Projector Body */}
-      <main className="flex-1 flex flex-col justify-center py-8 max-w-7xl w-full mx-auto">
+      <main
+        className={`flex-1 flex flex-col max-w-7xl w-full mx-auto min-h-0 ${
+          lockViewportHeight ? 'pt-3.5 pb-1' : 'justify-center py-6'
+        }`}
+      >
         {/* PHASE: VOTING */}
         {settings.phase === 'voting' && currentRound && (
           <div
@@ -302,7 +317,9 @@ export function ResultsPage() {
                     本輪已投票人數
                   </p>
                   <p className="text-5xl md:text-6xl font-mono tabular-nums font-semibold text-[#F6F5F0] mt-1">
-                    {currentVoterCount}
+                    <span key={currentVoterCount} className="animate-number-pop">
+                      {currentVoterCount}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -356,7 +373,10 @@ export function ResultsPage() {
 
         {/* PHASE: REVEALED */}
         {settings.phase === 'revealed' && (
-          <div key="phase-revealed" className="animate-stage-enter space-y-7">
+          <div
+            key="phase-revealed"
+            className="animate-stage-enter flex-1 flex flex-col min-h-0 gap-3"
+          >
             {countdown !== null ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-6">
                 <p className="text-2xl md:text-3xl text-[#A5A29A] tracking-widest">
@@ -410,11 +430,11 @@ export function ResultsPage() {
                   </div>
                 </div>
               ) : (
-                <div className="space-y-7">
-                  {/* Top Frosted Reveal Progress Rail */}
+                <div className="flex-1 flex flex-col min-h-0 gap-3">
+                  {/* Compact Top Frosted Reveal Progress Rail */}
                   {allGroups.length > 1 && (
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <div className="flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                         {allGroups.map((group) => {
                           const isRevealed =
                             group.groupIndex <= visibleGroups.length;
@@ -428,7 +448,7 @@ export function ResultsPage() {
                               onClick={() =>
                                 focusGroupForReview(group.groupIndex)
                               }
-                              className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs md:text-sm border transition-all tabular-nums ${
+                              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-all tabular-nums ${
                                 isFocused
                                   ? 'bg-white/[0.12] border-white/[0.28] text-[#F6F5F0] font-medium'
                                   : isRevealed
@@ -437,7 +457,7 @@ export function ResultsPage() {
                               }`}
                             >
                               {isRevealed ? (
-                                <Check className="w-3.5 h-3.5 text-[#92BD9A]" />
+                                <Check className="w-3 h-3 text-[#92BD9A]" />
                               ) : (
                                 <Lock className="w-3 h-3" />
                               )}
@@ -450,7 +470,7 @@ export function ResultsPage() {
                       </div>
 
                       {visibleGroups.length > 1 && (
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             disabled={activeGroup.groupIndex <= 1}
@@ -460,9 +480,9 @@ export function ResultsPage() {
                               )
                             }
                             aria-label="上一項已揭曉結果"
-                            className="p-2.5 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
+                            className="p-2 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
                           >
-                            <ChevronLeft className="w-5 h-5" />
+                            <ChevronLeft className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -478,30 +498,26 @@ export function ResultsPage() {
                               )
                             }
                             aria-label="下一項已揭曉結果"
-                            className="p-2.5 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
+                            className="p-2 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
                           >
-                            <ChevronRight className="w-5 h-5" />
+                            <ChevronRight className="w-4 h-4" />
                           </button>
                         </div>
                       )}
                     </div>
                   )}
 
-                  {/* Active Revealed Group */}
+                  {/* Active Revealed Group — stretches to fill remaining viewport height */}
                   <div
                     key={`revealed-group-${activeGroup.groupIndex}`}
-                    className="space-y-6 animate-card-reveal"
+                    className="flex-1 flex flex-col min-h-0 animate-card-reveal"
                   >
-                    <p className="text-base md:text-lg text-[#A5A29A] font-medium">
-                      {activeGroup.subtitle}
-                    </p>
-
                     <div
-                      className={
+                      className={`flex-1 min-h-0 ${
                         activeGroup.steps.length > 1
-                          ? 'grid grid-cols-1 lg:grid-cols-2 gap-8'
-                          : ''
-                      }
+                          ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6'
+                          : 'flex flex-col'
+                      }`}
                     >
                       {activeGroup.steps.map((step) => {
                         const resolved = resolveStepData(
@@ -514,12 +530,16 @@ export function ResultsPage() {
                           animateGroupIndex === activeGroup.groupIndex;
 
                         return (
-                          <div key={`${step.roundId}-${step.categoryId}`}>
+                          <div
+                            key={`${step.roundId}-${step.categoryId}`}
+                            className="flex-1 min-h-0 flex flex-col"
+                          >
                             <TallyResultCard
                               round={resolved.round}
                               categoryId={step.categoryId}
                               categoryLabel={step.categoryLabel}
                               categoryTone={step.tone}
+                              roundTitle={activeGroup.subtitle}
                               aggregate={resolved.aggregate}
                               animate={shouldAnimate}
                               skipSignal={skipSignal}
@@ -546,23 +566,23 @@ export function ResultsPage() {
               )
             ) : (
               /* Reveal Scope: combined-all | all */
-              <div className="space-y-8 animate-card-reveal">
+              <div className="flex-1 flex flex-col min-h-0 gap-3 animate-card-reveal">
                 {allGroups[0] && (
-                  <div className="space-y-1">
-                    <p className="text-base text-[#92BD9A] font-medium">
-                      {allGroups[0].subtitle}
-                    </p>
-                    <h2 className="text-3xl md:text-4xl font-semibold text-[#F6F5F0]">
+                  <div className="flex items-baseline justify-between gap-3 shrink-0">
+                    <h2 className="text-xl md:text-2xl font-semibold text-[#F6F5F0]">
                       {allGroups[0].title}
                     </h2>
+                    <p className="text-xs md:text-sm text-[#92BD9A] font-medium">
+                      {allGroups[0].subtitle}
+                    </p>
                   </div>
                 )}
                 <div
-                  className={
+                  className={`flex-1 min-h-0 ${
                     (allGroups[0]?.steps.length ?? 0) > 1
-                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-8'
-                      : ''
-                  }
+                      ? 'grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6'
+                      : 'flex flex-col'
+                  }`}
                 >
                   {allGroups[0]?.steps.map((step) => {
                     const resolved = resolveStepData(
@@ -573,7 +593,10 @@ export function ResultsPage() {
                     if (!resolved) return null;
 
                     return (
-                      <section key={`${step.roundId}-${step.categoryId}`}>
+                      <section
+                        key={`${step.roundId}-${step.categoryId}`}
+                        className="flex-1 min-h-0 flex flex-col"
+                      >
                         <TallyResultCard
                           round={resolved.round}
                           categoryId={step.categoryId}

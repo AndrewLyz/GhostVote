@@ -27,12 +27,14 @@ interface RoundEditorSectionProps {
   settings: EventSettings;
   aggregates: Record<string, RoundAggregate>;
   onSave: (next: EventSettings) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function RoundEditorSection({
   settings,
   aggregates,
   onSave,
+  onDirtyChange,
 }: RoundEditorSectionProps) {
   const [draft, setDraft] = useState<EventSettings>(settings);
   const [saving, setSaving] = useState(false);
@@ -48,6 +50,11 @@ export function RoundEditorSection({
     () => JSON.stringify(draft) !== JSON.stringify(settings),
     [draft, settings]
   );
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   const isRoundLocked = (roundId: string) =>
     (aggregates[roundId]?.voterCount ?? 0) > 0;

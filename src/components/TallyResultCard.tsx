@@ -116,19 +116,21 @@ export function TallyResultCard({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="h-full flex flex-col gap-3 min-h-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokens.dot}`} />
           <div className="min-w-0">
             {roundTitle && (
-              <p className="text-xs text-[#74716A]">{roundTitle}</p>
+              <p className="text-[11px] text-[#74716A] leading-tight">
+                {roundTitle}
+              </p>
             )}
             <h3
-              className={`truncate font-medium text-[#F6F5F0] ${
+              className={`truncate font-medium text-[#F6F5F0] leading-tight ${
                 size === 'projector'
-                  ? 'text-2xl md:text-4xl'
-                  : 'text-xl md:text-2xl'
+                  ? 'text-xl md:text-3xl'
+                  : 'text-lg md:text-xl'
               }`}
             >
               {categoryLabel}
@@ -136,14 +138,14 @@ export function TallyResultCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 font-mono tabular-nums text-xs sm:text-sm">
+        <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
           {animate && !isFinished ? (
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4A459]/15 border border-[#D4A459]/40 text-[#E3B873]">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4A459]/15 border border-[#D4A459]/40 text-[#E3B873]">
               <span className="w-2 h-2 rounded-full bg-[#E3B873] animate-pulse" />
               開票中 {currentFrame.openedVotes} / {currentFrame.totalVotes} 票
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 text-[#92BD9A]">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 text-[#92BD9A]">
               已開完 · 共 {currentFrame.totalVotes} 票（累計{' '}
               {aggregate?.voterCount ?? 0} 人次）
             </span>

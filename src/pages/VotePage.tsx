@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Flame,
   Loader2,
@@ -61,6 +63,7 @@ export function VotePage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showMyReceipt, setShowMyReceipt] = useState(false);
   const [spoilerHoldGroup, setSpoilerHoldGroup] = useState<number | null>(null);
   const prevRevealKeyRef = useRef<string>('');
 
@@ -128,6 +131,7 @@ export function VotePage() {
     setSelections(empty);
     setConfirmOpen(false);
     setSubmitError(null);
+    setShowMyReceipt(false);
   }, [currentRoundId]);
 
   // Anti-spoiler hold on mobile during live tally reveal on the projector
@@ -341,7 +345,7 @@ export function VotePage() {
             <div className="min-w-0">
               <p className="text-[10px] tracking-[0.22em] uppercase text-[#74716A] truncate">
                 {settings.phase === 'voting' && currentRound
-                  ? `${settings.eventTitle} · ${currentRound.title}`
+                  ? settings.eventTitle
                   : 'GhostVote'}
               </p>
               <h1 className="text-[15px] font-medium truncate text-[#EEEDE8]">
@@ -432,6 +436,61 @@ export function VotePage() {
                         {anonymousCode}
                       </strong>
                     </div>
+                  </div>
+                )}
+
+                {ballot?.rounds?.[currentRound.id] && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowMyReceipt((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-xs text-[#A5A29A] hover:text-[#EEEDE8] transition-colors"
+                    >
+                      檢視我本輪的選擇
+                      {showMyReceipt ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {showMyReceipt && (
+                      <div className="mt-3 text-left space-y-2.5 bg-black/35 border border-white/[0.07] rounded-xl p-4 animate-card-reveal">
+                        {currentRound.categories.map((cat) => {
+                          const chosen =
+                            ballot.rounds[currentRound.id]?.[cat.id] ?? [];
+                          const counts = new Map<string, number>();
+                          chosen.forEach((id) =>
+                            counts.set(id, (counts.get(id) ?? 0) + 1)
+                          );
+                          const labels = Array.from(counts.entries()).map(
+                            ([id, cnt]) => {
+                              const name =
+                                currentRound.options.find((o) => o.id === id)
+                                  ?.name ?? id;
+                              return cnt > 1 ? `${name} ×${cnt}` : name;
+                            }
+                          );
+                          const tokens = getToneTokens(cat.label, cat.tone);
+                          return (
+                            <div
+                              key={cat.id}
+                              className="flex items-start justify-between gap-3 text-xs"
+                            >
+                              <span className="text-[#A5A29A] shrink-0 flex items-center gap-1.5">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`}
+                                />
+                                {cat.label}
+                              </span>
+                              <span className="text-right font-medium text-[#EEEDE8]">
+                                {labels.join('、') || '—'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
 

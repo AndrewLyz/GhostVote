@@ -17,6 +17,41 @@ interface VerticalBarChartProps {
   categoryTone?: CategoryTone;
 }
 
+/** Visual width units: CJK / full-width chars count as 2, ASCII as 1. */
+function visualLength(text: string): number {
+  let len = 0;
+  for (const ch of text) {
+    len += /[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 2 : 1;
+  }
+  return len;
+}
+
+function getCandidateNameClass(
+  name: string,
+  colCount: number,
+  isProjector: boolean
+): string {
+  const vLen = visualLength(name.trim());
+  const dense = colCount >= 9;
+
+  if (!isProjector) {
+    if (vLen <= 6 && !dense) return 'text-sm md:text-base';
+    if (vLen <= 12) return 'text-xs md:text-sm';
+    return 'text-[11px] md:text-xs';
+  }
+
+  if (dense) {
+    if (vLen <= 6) return 'text-sm md:text-lg';
+    if (vLen <= 10) return 'text-xs md:text-base';
+    return 'text-[11px] md:text-sm';
+  }
+
+  if (vLen <= 6) return 'text-base md:text-2xl';
+  if (vLen <= 10) return 'text-sm md:text-xl';
+  if (vLen <= 16) return 'text-xs md:text-base';
+  return 'text-[11px] md:text-sm';
+}
+
 export function VerticalBarChart({
   items,
   size = 'projector',
@@ -48,19 +83,13 @@ export function VerticalBarChart({
     };
   }, [items, isTopStageMode]);
 
-  const isDense = barItems.length >= 9;
-  const trackHeightClass = isTopStageMode
-    ? isProjector
-      ? 'h-[260px] md:h-[330px]'
-      : 'h-[190px] md:h-[220px]'
-    : isProjector
-      ? 'h-[320px] md:h-[410px]'
-      : 'h-[220px] md:h-[260px]';
+  const colCount = Math.max(barItems.length, 1);
+  const isDense = colCount >= 9;
 
   return (
-    <div className="glass-card rounded-2xl p-5 md:p-8 space-y-6">
+    <div className="glass-card rounded-2xl p-4 md:p-6 flex-1 min-h-0 flex flex-col gap-3">
       {isTopStageMode && (
-        <div className="flex items-center justify-between text-xs text-[#A5A29A]">
+        <div className="flex items-center justify-between text-xs text-[#A5A29A] shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <span className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`} />
             領先榜 Top {TOP_STAGE_LIMIT}（共 {items.length} 位候選人）
@@ -69,56 +98,64 @@ export function VerticalBarChart({
         </div>
       )}
 
-      {/* Main Vertical Bar Stage */}
-      <div className="overflow-x-auto no-scrollbar -mx-1 px-1">
-        <div
-          className={`grid items-end ${
-            isDense ? 'gap-2 md:gap-4' : 'gap-3 md:gap-7'
-          }`}
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(barItems.length, 1)}, minmax(${
-              isDense ? '68px' : '76px'
-            }, 1fr))`,
-          }}
-        >
-          {barItems.map((item, idx) => {
-            const isLeader = item.rank === 1 && item.votes > 0;
-            const highlightWinner = isLeader && isFinal;
-            const heightPercent =
-              item.votes > 0 ? Math.max((item.votes / maxVotes) * 100, 4) : 0;
+      {/* Adaptive-width, adaptive-height, baseline-locked vertical bar grid */}
+      <div
+        className={`flex-1 min-h-0 grid items-stretch ${
+          isDense
+            ? 'gap-1.5 sm:gap-2.5 md:gap-3.5'
+            : 'gap-2 sm:gap-4 md:gap-6'
+        }`}
+        style={{
+          gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+        }}
+      >
+        {barItems.map((item, idx) => {
+          const isLeader = item.rank === 1 && item.votes > 0;
+          const highlightWinner = isLeader && isFinal;
+          const heightPercent =
+            item.votes > 0 ? Math.max((item.votes / maxVotes) * 100, 3) : 0;
+          const nameSizeClass = getCandidateNameClass(
+            item.name,
+            colCount,
+            isProjector
+          );
 
-            return (
-              <div
-                key={
-                  liveTally ? item.optionId : `${animationKey}-${item.optionId}`
-                }
-                className="flex flex-col items-center min-w-0"
-              >
-                {/* Vote count + percentage + winner badge above bar */}
-                <div className="flex flex-col items-center justify-end min-h-[78px] md:min-h-[100px] pb-3 text-center tabular-nums">
+          return (
+            <div
+              key={
+                liveTally ? item.optionId : `${animationKey}-${item.optionId}`
+              }
+              className="h-full flex flex-col items-center min-w-0"
+            >
+              {/* Compact vote header — fixed height so bars align & maximize vertical length */}
+              <div className="h-[52px] md:h-[64px] shrink-0 flex flex-col items-center justify-end pb-1.5 text-center tabular-nums">
+                <div className="flex items-center justify-center gap-1">
                   {highlightWinner ? (
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-semibold mb-2 ${tokens.badgeBg}`}
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] md:text-xs font-semibold ${tokens.badgeBg}`}
                     >
-                      <Crown className="w-3.5 h-3.5" /> #1
+                      <Crown className="w-3 h-3" />
+                      <span>#1</span>
                     </span>
                   ) : isLeader && liveTally ? (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#D4A459]/20 border border-[#D4A459]/45 text-[#E3B873] text-[11px] font-semibold mb-2">
-                      領先中
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#D4A459]/20 border border-[#D4A459]/45 text-[#E3B873] text-[10px] font-semibold">
+                      領先
                     </span>
                   ) : (
-                    <span className="text-xs font-mono text-[#74716A] mb-2">
+                    <span className="text-[10px] md:text-xs font-mono text-[#74716A]">
                       #{item.rank}
                     </span>
                   )}
+                </div>
 
+                <div className="flex items-baseline justify-center gap-1 mt-0.5 leading-none">
                   <span
-                    className={`font-mono font-semibold leading-none transition-colors ${
+                    className={`font-mono font-semibold transition-colors ${
                       isProjector
                         ? isDense
-                          ? 'text-2xl md:text-4xl'
-                          : 'text-3xl md:text-5xl'
-                        : 'text-xl md:text-2xl'
+                          ? 'text-lg sm:text-xl md:text-3xl'
+                          : 'text-xl sm:text-2xl md:text-4xl'
+                        : 'text-base sm:text-lg md:text-2xl'
                     } ${
                       highlightWinner
                         ? tokens.text
@@ -129,86 +166,74 @@ export function VerticalBarChart({
                   >
                     {item.votes}
                   </span>
-
                   <span
-                    className={`font-mono text-[#A5A29A] mt-1.5 ${
-                      isProjector
-                        ? isDense
-                          ? 'text-[11px] md:text-sm'
-                          : 'text-xs md:text-base'
-                        : 'text-[11px]'
+                    className={`font-mono text-[#A5A29A] ${
+                      isDense ? 'hidden sm:inline text-[10px] md:text-xs' : 'text-[10px] md:text-xs'
                     }`}
                   >
-                    {item.percentage.toFixed(1)}%
+                    {item.percentage.toFixed(0)}%
                   </span>
                 </div>
+              </div>
 
-                {/* Vertical Bar Track */}
+              {/* Tall adaptive vertical bar track — fills all remaining vertical space */}
+              <div
+                className={`flex-1 min-h-[140px] w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
+                  highlightWinner
+                    ? `bg-black/40 ${tokens.borderActive}`
+                    : 'bg-black/35 border-white/[0.06]'
+                }`}
+              >
                 <div
-                  className={`w-full max-w-[120px] ${trackHeightClass} flex items-end justify-center rounded-t-xl px-1.5 pt-2 border transition-colors duration-300 ${
+                  className={`w-full rounded-t-lg ${
+                    liveTally
+                      ? 'transition-[height] duration-200 ease-out'
+                      : 'animate-bar-grow-y'
+                  } ${
                     highlightWinner
-                      ? `bg-black/40 ${tokens.borderActive}`
-                      : 'bg-black/35 border-white/[0.06]'
+                      ? tokens.barFill
+                      : isLeader && liveTally
+                        ? 'bg-[#D4A459]'
+                        : 'bg-white/[0.26]'
+                  }`}
+                  style={{
+                    height: `${heightPercent}%`,
+                    ...(liveTally ? {} : { animationDelay: `${idx * 65}ms` }),
+                  }}
+                />
+              </div>
+
+              {/* Fixed-height candidate label — guarantees identical bar baseline for 1-line & 2-line names */}
+              <div className="h-[46px] md:h-[58px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center overflow-hidden">
+                <p
+                  title={item.name}
+                  className={`font-medium leading-tight break-words line-clamp-2 w-full ${nameSizeClass} ${
+                    highlightWinner ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'
                   }`}
                 >
-                  <div
-                    className={`w-full rounded-t-lg ${
-                      liveTally
-                        ? 'transition-[height] duration-200 ease-out'
-                        : 'animate-bar-grow-y'
-                    } ${
-                      highlightWinner
-                        ? tokens.barFill
-                        : isLeader && liveTally
-                          ? 'bg-[#D4A459]'
-                          : 'bg-white/[0.26]'
-                    }`}
-                    style={{
-                      height: `${heightPercent}%`,
-                      ...(liveTally ? {} : { animationDelay: `${idx * 65}ms` }),
-                    }}
-                  />
-                </div>
-
-                {/* Candidate Label */}
-                <div className="w-full pt-3.5 border-t border-white/[0.09] text-center">
-                  <p
-                    title={item.name}
-                    className={`font-medium leading-snug break-words line-clamp-2 ${
-                      isProjector
-                        ? isDense
-                          ? 'text-sm md:text-lg'
-                          : 'text-lg md:text-2xl'
-                        : 'text-xs md:text-base'
-                    } ${
-                      highlightWinner ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'
-                    }`}
-                  >
-                    {item.name}
-                  </p>
-                </div>
+                  {item.name}
+                </p>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Bottom All-Candidates Live Pill Wall when > 12 candidates */}
+      {/* Compact All-Candidates Live Pill Wall when > 12 candidates */}
       {wallItems.length > 0 && (
-        <div className="pt-5 border-t border-white/[0.08] space-y-3">
-          <p className="text-xs text-[#74716A] tabular-nums">
-            其餘 {wallItems.length} 位候選人即時票數
-          </p>
-          <div className="flex flex-wrap gap-2">
+        <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
+          <div className="flex flex-wrap gap-1.5">
             {wallItems.map((item) => (
               <div
                 key={item.optionId}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass-pill text-xs md:text-sm tabular-nums"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-pill text-[11px] md:text-xs tabular-nums"
               >
-                <span className="font-mono text-[#74716A] text-[11px]">
+                <span className="font-mono text-[#74716A] text-[10px]">
                   #{item.rank}
                 </span>
-                <span className="text-[#EEEDE8] font-medium">{item.name}</span>
+                <span className="text-[#EEEDE8] font-medium max-w-[110px] truncate">
+                  {item.name}
+                </span>
                 <span className="font-mono font-semibold text-[#A5A29A]">
                   {item.votes}
                 </span>

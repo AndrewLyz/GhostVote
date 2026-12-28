@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Filter, Table2, Users } from 'lucide-react';
+import { Download, Filter, Search, Table2, Users } from 'lucide-react';
 import {
   buildBallotTableRows,
   buildCrossAnalysis,
   exportBallotsToCsv,
 } from '../../domain/analytics';
-import type { Ballot, EventSettings } from '../../domain/types';
+import type { Ballot, EventSettings, RoundAggregate } from '../../domain/types';
 
 interface AnalyticsSectionProps {
   settings: EventSettings;
   ballots: Ballot[];
+  aggregates?: Record<string, RoundAggregate>;
 }
 
-export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
+export function AnalyticsSection({
+  settings,
+  ballots,
+  aggregates = {},
+}: AnalyticsSectionProps) {
   const firstRound = settings.rounds[0];
   const [filterRoundId, setFilterRoundId] = useState(firstRound?.id ?? '');
   const [filterCategoryId, setFilterCategoryId] = useState(
@@ -21,6 +26,7 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
   const [filterOptionId, setFilterOptionId] = useState(
     firstRound?.options[0]?.id ?? ''
   );
+  const [searchCode, setSearchCode] = useState('');
 
   // Keep filter selections valid if rounds change
   useEffect(() => {
@@ -45,6 +51,12 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
     [settings, ballots]
   );
 
+  const filteredRows = useMemo(() => {
+    const q = searchCode.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => r.anonymousCode.toLowerCase().includes(q));
+  }, [rows, searchCode]);
+
   const crossAnalysis = useMemo(() => {
     if (!filterRoundId || !filterCategoryId || !filterOptionId) return null;
     return buildCrossAnalysis(settings, ballots, {
@@ -68,6 +80,25 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
 
   return (
     <section className="space-y-6 animate-stage-enter">
+      {/* Per-Round Participation Summary Strip */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-[#74716A] mr-1">各輪參與人數：</span>
+        {settings.rounds.map((r, idx) => (
+          <span
+            key={r.id}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full glass-pill text-xs tabular-nums"
+          >
+            <span className="font-mono text-[#74716A]">R{idx + 1}</span>
+            <span className="text-[#EEEDE8] max-w-[140px] truncate">
+              {r.title}
+            </span>
+            <strong className="font-mono text-[#92BD9A]">
+              {aggregates[r.id]?.voterCount ?? 0} 人
+            </strong>
+          </span>
+        ))}
+      </div>
+
       {/* Cross-Analysis Filter */}
       <div className="glass-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -223,14 +254,28 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={rows.length === 0}
-            onClick={handleExportCsv}
-            className="px-4 py-2.5 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:bg-white/[0.06] disabled:text-[#74716A]"
-          >
-            <Download className="w-4 h-4" /> 匯出 CSV
-          </button>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {rows.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#74716A] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchCode}
+                  onChange={(e) => setSearchCode(e.target.value)}
+                  placeholder="搜尋代號（如 A3F9）"
+                  className="pl-8 pr-3 py-2 rounded-xl bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-xs text-[#EEEDE8] w-44 font-mono"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={handleExportCsv}
+              className="px-4 py-2.5 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:bg-white/[0.06] disabled:text-[#74716A]"
+            >
+              <Download className="w-4 h-4" /> 匯出 CSV
+            </button>
+          </div>
         </div>
 
         {rows.length === 0 ? (
@@ -256,7 +301,7 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">
-                {rows.map((row) => (
+                {filteredRows.map((row) => (
                   <tr
                     key={row.uid}
                     className="odd:bg-white/[0.018] even:bg-transparent hover:bg-white/[0.045] transition-colors"

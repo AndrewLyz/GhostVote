@@ -294,8 +294,8 @@ export function ControlPanelSection({
                 onClick={() => handleRevealScopeChange(opt.id)}
                 className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
                   revealScope === opt.id
-                    ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
-                    : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                    ? 'bg-white/[0.07] border-[#74A07D] text-[#F6F5F0]'
+                    : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
                 }`}
               >
                 <p className="text-xs font-semibold">{opt.title}</p>
@@ -331,8 +331,8 @@ export function ControlPanelSection({
                 onClick={() => handleRevealScopeChange(opt.id)}
                 className={`p-3 rounded-xl border text-left space-y-1 transition-colors ${
                   revealScope === opt.id
-                    ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
-                    : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                    ? 'bg-white/[0.07] border-[#74A07D] text-[#F6F5F0]'
+                    : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
                 }`}
               >
                 <p className="text-xs font-semibold">{opt.title}</p>
@@ -354,12 +354,12 @@ export function ControlPanelSection({
               onClick={() => handleRevealStyleChange('tally')}
               className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
                 revealStyle === 'tally'
-                  ? 'bg-[#262623] border-[#C96B5B] text-[#F5F4F0]'
-                  : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                  ? 'bg-white/[0.07] border-[#D67A6A] text-[#F6F5F0]'
+                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
               }`}
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Flame className="w-3.5 h-3.5 text-[#E59284]" />
+                <Flame className="w-3.5 h-3.5 text-[#E59789]" />
                 逐張唱票開票（刺激推薦）
               </div>
               <p className="text-[11px] opacity-75 leading-snug">
@@ -373,12 +373,12 @@ export function ControlPanelSection({
               onClick={() => handleRevealStyleChange('countdown')}
               className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
                 revealStyle === 'countdown'
-                  ? 'bg-[#262623] border-[#6F9475] text-[#F5F4F0]'
-                  : 'bg-[#181816] border-[#2B2B27] hover:border-[#464640] text-[#A3A098]'
+                  ? 'bg-white/[0.07] border-[#74A07D] text-[#F6F5F0]'
+                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
               }`}
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Timer className="w-3.5 h-3.5 text-[#8BB892]" />
+                <Timer className="w-3.5 h-3.5 text-[#92BD9A]" />
                 3-2-1 倒數直接揭曉
               </div>
               <p className="text-[11px] opacity-75 leading-snug">

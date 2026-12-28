@@ -26,6 +26,7 @@ import {
 import { createDefaultEventSettings } from '../domain/defaults';
 import type { Ballot, EventSettings, RoundAggregate } from '../domain/types';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
+import { GlassModal } from '../components/GlassModal';
 import { AdminAuthGate } from '../components/admin/AdminAuthGate';
 import { RoundEditorSection } from '../components/admin/RoundEditorSection';
 import { QrCodeSection } from '../components/admin/QrCodeSection';
@@ -45,7 +46,18 @@ export function AdminPage() {
   );
   const [ballots, setBallots] = useState<Ballot[]>([]);
   const [activeTab, setActiveTab] = useState<AdminTab>('control');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [pendingTab, setPendingTab] = useState<AdminTab | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
+
+  const handleSelectTab = (nextTab: AdminTab) => {
+    if (nextTab === activeTab) return;
+    if (activeTab === 'editor' && editorDirty) {
+      setPendingTab(nextTab);
+      return;
+    }
+    setActiveTab(nextTab);
+  };
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -170,7 +182,7 @@ export function AdminPage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => handleSelectTab(id)}
                 className={`px-4 py-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
                   activeTab === id
                     ? 'border-[#74A07D] text-[#F6F5F0]'
@@ -179,6 +191,12 @@ export function AdminPage() {
               >
                 <Icon className="w-4 h-4" />
                 {label}
+                {id === 'editor' && editorDirty && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-[#D4A459]"
+                    title="尚有未儲存變更"
+                  />
+                )}
               </button>
             ))}
           </div>
@@ -200,19 +218,19 @@ export function AdminPage() {
           ) : (
             <>
               {isUninitialized && (
-                <div className="p-4 rounded-xl bg-[#C99A52]/15 border border-[#C99A52]/40 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-4 rounded-xl bg-[#D4A459]/15 border border-[#D4A459]/40 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-[#E0B36B]">
+                    <p className="text-sm font-medium text-[#E3B873]">
                       尚未在 Firestore 初始化活動設定
                     </p>
-                    <p className="text-xs text-[#A3A098]">
-                      已為您預載一組 2 輪範例活動，您可以直接套用，或到「題目與輪次設定」調整後儲存。
+                    <p className="text-xs text-[#A5A29A]">
+                      已為您預載一組 2 輪範例活動，您可以直接套用，或到「活動設定」調整後儲存。
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => saveEventSettings(effectiveSettings)}
-                    className="px-4 py-2 rounded-xl bg-[#C99A52] hover:bg-[#D6A962] text-[#141413] text-xs font-semibold transition-colors"
+                    className="px-4 py-2 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-xs font-semibold transition-colors"
                   >
                     一鍵套用範例活動
                   </button>
@@ -238,6 +256,7 @@ export function AdminPage() {
                   settings={effectiveSettings}
                   aggregates={aggregates}
                   onSave={saveEventSettings}
+                  onDirtyChange={setEditorDirty}
                 />
               )}
 
@@ -249,11 +268,49 @@ export function AdminPage() {
                 <AnalyticsSection
                   settings={effectiveSettings}
                   ballots={ballots}
+                  aggregates={aggregates}
                 />
               )}
             </>
           )}
         </main>
+
+        <GlassModal
+          open={pendingTab !== null}
+          onClose={() => setPendingTab(null)}
+          borderClass="border-[#D4A459]/45"
+        >
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium text-[#E3B873]">
+              尚有未儲存的活動設定
+            </h3>
+            <p className="text-xs text-[#A5A29A] leading-relaxed">
+              切換分頁會遺失剛才尚未儲存的修改。建議先按取消並點擊底部「儲存設定並同步至全場」。
+            </p>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingTab(null)}
+                className="py-3 rounded-xl glass-pill hover:bg-white/[0.08] text-sm font-medium"
+              >
+                留下來儲存
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingTab) {
+                    setEditorDirty(false);
+                    setActiveTab(pendingTab);
+                  }
+                  setPendingTab(null);
+                }}
+                className="py-3 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-sm font-semibold"
+              >
+                放棄修改並切換
+              </button>
+            </div>
+          </div>
+        </GlassModal>
       </div>
     </AdminAuthGate>
   );
