@@ -96,17 +96,35 @@ export function AdminPage() {
 
   return (
     <AdminAuthGate isFirebaseAdmin={isAdmin}>
-      <div className="min-h-screen bg-[#141413] text-[#EBE9E4] flex flex-col">
+      <div className="min-h-screen bg-[#131312] text-[#EEEDE8] flex flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 bg-[#141413]/95 backdrop-blur border-b border-[#262623] px-4 sm:px-6 py-4">
+        <header className="sticky top-0 z-20 glass-bar border-b px-4 sm:px-6 py-4">
           <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.25em] text-[#726F68]">
-                GhostVote Host Console
-              </p>
-              <h1 className="text-lg font-medium">
-                {effectiveSettings.eventTitle}
-              </h1>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-[0.25em] text-[#74716A]">
+                  GhostVote Host Console
+                </p>
+                <h1 className="text-lg font-medium truncate">
+                  {effectiveSettings.eventTitle}
+                </h1>
+              </div>
+              <span
+                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
+                  effectiveSettings.phase === 'voting'
+                    ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
+                    : effectiveSettings.phase === 'closed'
+                      ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
+                      : 'bg-[#D67A6A]/15 border-[#D67A6A]/40 text-[#E59789]'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                {effectiveSettings.phase === 'voting'
+                  ? `投票中 · 第 ${effectiveSettings.currentRoundIndex + 1} 輪`
+                  : effectiveSettings.phase === 'closed'
+                    ? '已截止'
+                    : '開票中'}
+              </span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -114,7 +132,7 @@ export function AdminPage() {
                 href="#/"
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-2 rounded-lg bg-[#1E1E1C] hover:bg-[#262623] border border-[#31312D] text-xs text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
               >
                 投票頁 <ExternalLink className="w-3.5 h-3.5" />
               </a>
@@ -122,14 +140,14 @@ export function AdminPage() {
                 href="#/results"
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-2 rounded-lg bg-[#1E1E1C] hover:bg-[#262623] border border-[#31312D] text-xs text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
               >
                 投影看板 <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <button
                 type="button"
                 onClick={() => signOutCurrentUser()}
-                className="px-3 py-2 rounded-lg bg-[#1E1E1C] hover:bg-[#262623] border border-[#31312D] text-xs text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
                 title={user?.email ?? '登出'}
               >
                 <LogOut className="w-3.5 h-3.5" /> 登出
@@ -139,14 +157,14 @@ export function AdminPage() {
         </header>
 
         {/* Navigation Tabs */}
-        <nav className="border-b border-[#262623] px-4 sm:px-6 bg-[#181816]">
+        <nav className="border-b border-white/[0.07] px-4 sm:px-6 bg-[#181816]/80">
           <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto">
             {(
               [
-                { id: 'control', label: '控場面板', icon: Sliders },
-                { id: 'editor', label: '題目與輪次設定', icon: Settings },
+                { id: 'control', label: '現場控場', icon: Sliders },
+                { id: 'editor', label: '活動設定', icon: Settings },
                 { id: 'qr', label: 'QR Code', icon: QrCode },
-                { id: 'analytics', label: '票軌與交叉分析', icon: BarChart3 },
+                { id: 'analytics', label: '開票分析', icon: BarChart3 },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
               <button
@@ -155,8 +173,8 @@ export function AdminPage() {
                 onClick={() => setActiveTab(id)}
                 className={`px-4 py-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
                   activeTab === id
-                    ? 'border-[#6F9475] text-[#EBE9E4]'
-                    : 'border-transparent text-[#A3A098] hover:text-[#EBE9E4]'
+                    ? 'border-[#74A07D] text-[#F6F5F0]'
+                    : 'border-transparent text-[#A5A29A] hover:text-[#EEEDE8]'
                 }`}
               >
                 <Icon className="w-4 h-4" />

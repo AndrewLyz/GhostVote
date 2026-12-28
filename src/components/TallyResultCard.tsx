@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildTallyTimeline, rankOptions } from '../domain/reveal';
-import type { RoundAggregate, RoundConfig } from '../domain/types';
+import { getToneTokens } from '../domain/theme';
+import type { CategoryTone, RoundAggregate, RoundConfig } from '../domain/types';
 import { ResultBarList } from './ResultBarList';
 import { VerticalBarChart } from './VerticalBarChart';
 
@@ -8,6 +9,7 @@ interface TallyResultCardProps {
   round: RoundConfig;
   categoryId: string;
   categoryLabel: string;
+  categoryTone?: CategoryTone;
   roundTitle?: string;
   aggregate: RoundAggregate | undefined;
   animate: boolean;
@@ -22,6 +24,7 @@ export function TallyResultCard({
   round,
   categoryId,
   categoryLabel,
+  categoryTone,
   roundTitle,
   aggregate,
   animate,
@@ -82,6 +85,7 @@ export function TallyResultCard({
 
   const currentFrame = timeline[Math.min(frameIndex, lastIndex)];
   const isFinished = frameIndex >= lastIndex;
+  const tokens = getToneTokens(categoryLabel, categoryTone);
 
   const ranked = useMemo(
     () =>
@@ -97,31 +101,35 @@ export function TallyResultCard({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          {roundTitle && (
-            <p className="text-xs text-[#726F68]">{roundTitle}</p>
-          )}
-          <h3
-            className={
-              size === 'projector'
-                ? 'text-2xl md:text-3xl font-medium'
-                : 'text-xl font-medium'
-            }
-          >
-            {categoryLabel}
-          </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokens.dot}`} />
+          <div className="min-w-0">
+            {roundTitle && (
+              <p className="text-xs text-[#74716A]">{roundTitle}</p>
+            )}
+            <h3
+              className={`truncate font-medium text-[#F6F5F0] ${
+                size === 'projector'
+                  ? 'text-2xl md:text-4xl'
+                  : 'text-xl md:text-2xl'
+              }`}
+            >
+              {categoryLabel}
+            </h3>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs sm:text-sm">
+        <div className="flex items-center gap-2 font-mono tabular-nums text-xs sm:text-sm">
           {animate && !isFinished ? (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C99A52]/15 border border-[#C99A52]/40 text-[#E0B36B]">
-              <span className="w-2 h-2 rounded-full bg-[#E0B36B] animate-pulse" />
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4A459]/15 border border-[#D4A459]/40 text-[#E3B873]">
+              <span className="w-2 h-2 rounded-full bg-[#E3B873] animate-pulse" />
               開票中 {currentFrame.openedVotes} / {currentFrame.totalVotes} 票
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#6F9475]/15 border border-[#6F9475]/35 text-[#8BB892]">
-              已開完 · 共 {currentFrame.totalVotes} 票（累計 {aggregate?.voterCount ?? 0} 人次）
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 text-[#92BD9A]">
+              已開完 · 共 {currentFrame.totalVotes} 票（累計{' '}
+              {aggregate?.voterCount ?? 0} 人次）
             </span>
           )}
         </div>
@@ -134,6 +142,8 @@ export function TallyResultCard({
           animationKey={animationKey}
           liveTally={animate}
           isFinal={isFinished}
+          categoryLabel={categoryLabel}
+          categoryTone={categoryTone}
         />
       ) : (
         <ResultBarList
@@ -142,6 +152,8 @@ export function TallyResultCard({
           animationKey={animationKey}
           liveTally={animate}
           isFinal={isFinished}
+          categoryLabel={categoryLabel}
+          categoryTone={categoryTone}
         />
       )}
     </div>

@@ -67,9 +67,9 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
   };
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 animate-stage-enter">
       {/* Cross-Analysis Filter */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-5">
+      <div className="glass-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-base font-medium flex items-center gap-2">
@@ -211,14 +211,14 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
       </div>
 
       {/* Full Anonymous Tracking Table + CSV Export */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-4">
+      <div className="glass-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h2 className="text-base font-medium flex items-center gap-2">
-              <Table2 className="w-4 h-4 text-[#8BB892]" />
+              <Table2 className="w-4 h-4 text-[#92BD9A]" />
               匿名票軌總表（共 {rows.length} 位參與者）
             </h2>
-            <p className="text-xs text-[#A3A098]">
+            <p className="text-xs text-[#A5A29A]">
               每一列代表一位不重複匿名代號在各輪次、各子題的完整選擇紀錄
             </p>
           </div>
@@ -227,45 +227,48 @@ export function AnalyticsSection({ settings, ballots }: AnalyticsSectionProps) {
             type="button"
             disabled={rows.length === 0}
             onClick={handleExportCsv}
-            className="px-4 py-2.5 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:bg-[#262623] disabled:text-[#726F68]"
+            className="px-4 py-2.5 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:bg-white/[0.06] disabled:text-[#74716A]"
           >
             <Download className="w-4 h-4" /> 匯出 CSV
           </button>
         </div>
 
         {rows.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[#726F68] border border-dashed border-[#2B2B27] rounded-xl">
+          <div className="py-10 text-center text-sm text-[#74716A] border border-dashed border-white/[0.08] rounded-xl">
             目前尚無任何投票紀錄
           </div>
         ) : (
-          <div className="overflow-x-auto border border-[#2B2B27] rounded-xl">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-[#181816] border-b border-[#2B2B27] text-[#A3A098]">
-                  <th className="py-3 px-4 font-medium whitespace-nowrap sticky left-0 bg-[#181816]">
+          <div className="overflow-auto max-h-[540px] border border-white/[0.08] rounded-xl">
+            <table className="w-full text-left text-xs border-collapse min-w-max">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-[#1A1A18] border-b border-white/[0.09] text-[#A5A29A]">
+                  <th className="py-3.5 px-4 font-medium whitespace-nowrap sticky left-0 z-20 bg-[#1A1A18] border-r border-white/[0.06]">
                     匿名代號
                   </th>
                   {columns.map((col) => (
                     <th
                       key={col.key}
-                      className="py-3 px-4 font-medium whitespace-nowrap"
+                      className="py-3.5 px-4 font-medium whitespace-nowrap"
                     >
                       {col.header}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#262623]">
+              <tbody className="divide-y divide-white/[0.05]">
                 {rows.map((row) => (
-                  <tr key={row.uid} className="hover:bg-[#232320]">
-                    <td className="py-3 px-4 font-mono font-medium text-[#8BB892] whitespace-nowrap sticky left-0 bg-[#1E1E1C]">
+                  <tr
+                    key={row.uid}
+                    className="odd:bg-white/[0.018] even:bg-transparent hover:bg-white/[0.045] transition-colors"
+                  >
+                    <td className="py-3 px-4 font-mono tabular-nums font-medium text-[#92BD9A] whitespace-nowrap sticky left-0 bg-[#1C1C1A] border-r border-white/[0.06]">
                       {row.anonymousCode}
                     </td>
                     {row.cells.map((cell, idx) => (
                       <td
                         key={columns[idx]?.key ?? idx}
                         className={`py-3 px-4 whitespace-nowrap ${
-                          cell === '—' ? 'text-[#726F68]' : 'text-[#EBE9E4]'
+                          cell === '—' ? 'text-[#74716A]' : 'text-[#EEEDE8]'
                         }`}
                       >
                         {cell}

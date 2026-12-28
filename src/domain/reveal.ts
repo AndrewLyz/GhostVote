@@ -26,6 +26,7 @@ export function flattenRevealSteps(rounds: RoundConfig[]): RevealStepItem[] {
         categoryId: category.id,
         categoryLabel: category.label,
         maxVotes: category.maxVotes,
+        tone: category.tone,
       });
     });
   });
@@ -54,6 +55,7 @@ function buildCombinedSteps(
     contributingRoundIds: Set<string>;
     voterCount: number;
     maxVotes: number;
+    tone?: RoundConfig['categories'][number]['tone'];
   }
 
   const bucketOrder: string[] = [];
@@ -73,6 +75,7 @@ function buildCombinedSteps(
           contributingRoundIds: new Set<string>(),
           voterCount: 0,
           maxVotes: category.maxVotes,
+          tone: category.tone,
         };
         buckets.set(labelKey, bucket);
         bucketOrder.push(labelKey);
@@ -113,6 +116,7 @@ function buildCombinedSteps(
       categoryId: `combined-cat-${idx + 1}`,
       categoryLabel: bucket.label,
       maxVotes: bucket.maxVotes,
+      tone: bucket.tone,
       isCombined: true,
       combinedOptions,
       combinedCounts: bucket.counts,

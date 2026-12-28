@@ -1,4 +1,6 @@
-import type { RankedOptionResult } from '../domain/types';
+import { Crown } from 'lucide-react';
+import { getToneTokens } from '../domain/theme';
+import type { CategoryTone, RankedOptionResult } from '../domain/types';
 
 interface ResultBarListProps {
   items: RankedOptionResult[];
@@ -6,6 +8,8 @@ interface ResultBarListProps {
   animationKey?: string;
   liveTally?: boolean;
   isFinal?: boolean;
+  categoryLabel?: string;
+  categoryTone?: CategoryTone;
 }
 
 export function ResultBarList({
@@ -14,12 +18,15 @@ export function ResultBarList({
   animationKey = 'default',
   liveTally = false,
   isFinal = true,
+  categoryLabel = '',
+  categoryTone,
 }: ResultBarListProps) {
   const maxVotes = Math.max(...items.map((i) => i.votes), 1);
   const isProjector = size === 'projector';
+  const tokens = getToneTokens(categoryLabel, categoryTone);
 
   return (
-    <div className={isProjector ? 'space-y-5' : 'space-y-3'}>
+    <div className={isProjector ? 'space-y-4' : 'space-y-2.5'}>
       {items.map((item, idx) => {
         const isLeader = item.rank === 1 && item.votes > 0;
         const highlightWinner = isLeader && isFinal;
@@ -29,54 +36,55 @@ export function ResultBarList({
         return (
           <div
             key={liveTally ? item.optionId : `${animationKey}-${item.optionId}`}
-            className={`rounded-lg border transition-all duration-300 ${
+            className={`rounded-xl border transition-all duration-300 ${
               highlightWinner
-                ? 'bg-[#232622] border-[#6F9475]/60'
+                ? tokens.winnerCard
                 : isLeader && liveTally
-                  ? 'bg-[#23211E] border-[#C99A52]/50'
-                  : 'bg-[#1E1E1C] border-[#31312D]'
+                  ? 'bg-[#25221C]/80 border-[#D4A459]/45'
+                  : 'glass-card'
             } ${isProjector ? 'p-5' : 'p-3.5'}`}
           >
-            <div className="flex items-baseline justify-between gap-4 mb-2.5">
-              <div className="flex items-baseline gap-3 min-w-0">
+            <div className="flex items-baseline justify-between gap-3 mb-2">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`font-mono shrink-0 ${
-                    isProjector ? 'text-2xl' : 'text-sm'
+                  className={`font-mono tabular-nums shrink-0 inline-flex items-center gap-1 ${
+                    isProjector ? 'text-2xl' : 'text-xs'
                   } ${
                     highlightWinner
-                      ? 'text-[#8BB892] font-semibold'
+                      ? `${tokens.text} font-semibold`
                       : isLeader && liveTally
-                        ? 'text-[#E0B36B] font-semibold'
-                        : 'text-[#726F68]'
+                        ? 'text-[#E3B873] font-semibold'
+                        : 'text-[#74716A]'
                   }`}
                 >
-                  #{item.rank}
+                  {highlightWinner && <Crown className="w-3.5 h-3.5" />}#
+                  {item.rank}
                 </span>
                 <span
                   className={`truncate font-medium ${
-                    isProjector ? 'text-2xl md:text-3xl' : 'text-base'
-                  } ${isLeader ? 'text-[#F5F4F0]' : 'text-[#EBE9E4]'}`}
+                    isProjector ? 'text-2xl md:text-3xl' : 'text-[15px]'
+                  } ${isLeader ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'}`}
                 >
                   {item.name}
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2.5 shrink-0 font-mono">
+              <div className="flex items-baseline gap-2 shrink-0 font-mono tabular-nums">
                 <span
                   className={`font-semibold transition-colors ${
-                    isProjector ? 'text-2xl md:text-3xl' : 'text-base'
+                    isProjector ? 'text-2xl md:text-3xl' : 'text-sm'
                   } ${
                     highlightWinner
-                      ? 'text-[#8BB892]'
+                      ? tokens.text
                       : isLeader && liveTally
-                        ? 'text-[#E0B36B]'
-                        : 'text-[#EBE9E4]'
+                        ? 'text-[#E3B873]'
+                        : 'text-[#EEEDE8]'
                   }`}
                 >
                   {item.votes} 票
                 </span>
                 <span
-                  className={`text-[#A3A098] ${
+                  className={`text-[#A5A29A] ${
                     isProjector ? 'text-lg w-20 text-right' : 'text-xs w-12 text-right'
                   }`}
                 >
@@ -86,8 +94,8 @@ export function ResultBarList({
             </div>
 
             <div
-              className={`w-full bg-[#141413] rounded-full overflow-hidden ${
-                isProjector ? 'h-4' : 'h-2.5'
+              className={`w-full bg-black/35 rounded-full overflow-hidden ${
+                isProjector ? 'h-3.5' : 'h-2'
               }`}
             >
               <div
@@ -97,14 +105,14 @@ export function ResultBarList({
                     : 'animate-bar-grow'
                 } ${
                   highlightWinner
-                    ? 'bg-[#6F9475]'
+                    ? tokens.barFill
                     : isLeader && liveTally
-                      ? 'bg-[#C99A52]'
-                      : 'bg-[#57554F]'
+                      ? 'bg-[#D4A459]'
+                      : 'bg-white/25'
                 }`}
                 style={{
                   width: `${barWidthPercent}%`,
-                  ...(liveTally ? {} : { animationDelay: `${idx * 70}ms` }),
+                  ...(liveTally ? {} : { animationDelay: `${idx * 65}ms` }),
                 }}
               />
             </div>

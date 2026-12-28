@@ -39,8 +39,8 @@ export function AdminAuthGate({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[#141413] text-[#EBE9E4]">
-      <div className="max-w-md w-full bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-6 sm:p-8 space-y-6">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-[#131312] text-[#EEEDE8]">
+      <div className="max-w-md w-full glass-card rounded-2xl p-6 sm:p-8 space-y-6 animate-card-reveal">
         <div className="space-y-1.5">
           <p className="text-xs uppercase tracking-[0.25em] text-[#726F68]">
             GhostVote Admin

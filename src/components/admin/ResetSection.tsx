@@ -30,7 +30,7 @@ export function ResetSection({ totalBallots, onReset }: ResetSectionProps) {
   };
 
   return (
-    <section className="bg-[#1E1E1C] border border-[#C96B5B]/35 rounded-2xl p-5 space-y-4">
+    <section className="glass-card border-[#D67A6A]/35 rounded-2xl p-5 space-y-4">
       <div className="flex items-start gap-3">
         <AlertTriangle className="w-5 h-5 text-[#C96B5B] shrink-0 mt-0.5" />
         <div className="space-y-1">

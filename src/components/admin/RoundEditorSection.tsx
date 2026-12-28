@@ -14,6 +14,7 @@ import { createId, duplicateRound } from '../../domain/defaults';
 import { validateEventSettings } from '../../domain/voting';
 import type {
   CategoryConfig,
+  CategoryTone,
   EventSettings,
   RoundAggregate,
   RoundConfig,
@@ -416,10 +417,48 @@ export function RoundEditorSection({
                                 allowDuplicateOption: e.target.checked,
                               })
                             }
-                            className="w-4 h-4 accent-[#6F9475] disabled:opacity-40"
+                            className="w-4 h-4 accent-[#74A07D] disabled:opacity-40"
                           />
                           允許同子題重複投同一人
                         </label>
+
+                        <div
+                          className="flex items-center gap-1.5 text-xs text-[#A5A29A]"
+                          title="子題語意色（自動會依最佳／最雷關鍵字對應）"
+                        >
+                          {(
+                            [
+                              { id: 'auto', label: '自動', swatch: 'bg-white/30' },
+                              { id: 'amber', label: '琥珀金', swatch: 'bg-[#D4A459]' },
+                              { id: 'coral', label: '珊瑚紅', swatch: 'bg-[#D67A6A]' },
+                              { id: 'sage', label: '翡翠綠', swatch: 'bg-[#74A07D]' },
+                            ] as const
+                          ).map((toneOpt) => {
+                            const active = (cat.tone ?? 'auto') === toneOpt.id;
+                            return (
+                              <button
+                                key={toneOpt.id}
+                                type="button"
+                                onClick={() =>
+                                  updateCategory({
+                                    tone: toneOpt.id as CategoryTone,
+                                  })
+                                }
+                                title={`強調色：${toneOpt.label}`}
+                                className={`px-2 py-1 rounded-md text-[11px] flex items-center gap-1 border transition-colors ${
+                                  active
+                                    ? 'bg-white/[0.1] border-white/[0.28] text-[#F6F5F0]'
+                                    : 'bg-transparent border-white/[0.06] text-[#74716A] hover:text-[#A5A29A]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-2 h-2 rounded-full ${toneOpt.swatch}`}
+                                />
+                                {toneOpt.id === 'auto' ? '自動' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
 
                         {!locked && (
                           <button

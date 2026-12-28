@@ -24,7 +24,7 @@ import {
 } from '../services/voteRepository';
 import {
   generateAnonymousCode,
-  isOptionLockedByOtherCategory,
+  getLockingCategoryLabel,
   validateBallotSubmission,
 } from '../domain/voting';
 import {
@@ -34,6 +34,7 @@ import {
   resolveRevealScope,
   resolveStepData,
 } from '../domain/reveal';
+import { getToneTokens } from '../domain/theme';
 import type {
   Ballot,
   CategoryConfig,
@@ -184,6 +185,21 @@ export function VotePage() {
     );
   }, [settings, currentRound, ballot, selections]);
 
+  const remainingStats = useMemo(() => {
+    if (!currentRound) return { remainingCategories: 0, remainingVotes: 0 };
+    let remainingCategories = 0;
+    let remainingVotes = 0;
+    for (const cat of currentRound.categories) {
+      const count = selections[cat.id]?.length ?? 0;
+      const diff = Math.max(0, cat.maxVotes - count);
+      if (diff > 0) {
+        remainingCategories += 1;
+        remainingVotes += diff;
+      }
+    }
+    return { remainingCategories, remainingVotes };
+  }, [currentRound, selections]);
+
   if (!isFirebaseConfigured) {
     return <FirebaseSetupNotice />;
   }
@@ -191,13 +207,13 @@ export function VotePage() {
   if (authError) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-[#1E1E1C] border border-[#C96B5B]/40 rounded-xl p-6 text-center space-y-3">
-          <p className="text-[#C96B5B] font-medium">連線發生問題</p>
-          <p className="text-sm text-[#A3A098]">{authError}</p>
+        <div className="max-w-sm w-full glass-card border-[#D67A6A]/40 rounded-2xl p-6 text-center space-y-3">
+          <p className="text-[#E59789] font-medium">連線發生問題</p>
+          <p className="text-sm text-[#A5A29A]">{authError}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="w-full py-3 rounded-lg bg-[#262623] hover:bg-[#31312D] text-sm font-medium transition-colors"
+            className="w-full py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-sm font-medium transition-colors"
           >
             重新整理
           </button>
@@ -208,8 +224,8 @@ export function VotePage() {
 
   if (!uid || settings === undefined) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-[#A3A098]">
-        <Loader2 className="w-6 h-6 animate-spin text-[#6F9475]" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-[#A5A29A]">
+        <Loader2 className="w-6 h-6 animate-spin text-[#74A07D]" />
         <p className="text-sm tracking-wide">正在建立匿名連線…</p>
       </div>
     );
@@ -218,10 +234,10 @@ export function VotePage() {
   if (settings === null || settings.rounds.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-[#1E1E1C] border border-[#31312D] rounded-xl p-8 text-center space-y-3">
-          <Clock className="w-8 h-8 mx-auto text-[#726F68]" />
+        <div className="max-w-sm w-full glass-card rounded-2xl p-8 text-center space-y-3">
+          <Clock className="w-8 h-8 mx-auto text-[#74716A]" />
           <h1 className="text-lg font-medium">活動尚未開始</h1>
-          <p className="text-sm text-[#A3A098]">
+          <p className="text-sm text-[#A5A29A]">
             請等待主持人完成活動題目設定並開放投票。
           </p>
         </div>
@@ -232,12 +248,7 @@ export function VotePage() {
   const handleToggleOption = (category: CategoryConfig, optionId: string) => {
     if (!currentRound) return;
     if (
-      isOptionLockedByOtherCategory(
-        currentRound,
-        selections,
-        category.id,
-        optionId
-      )
+      getLockingCategoryLabel(currentRound, selections, category.id, optionId)
     ) {
       return;
     }
@@ -269,12 +280,7 @@ export function VotePage() {
     if (!currentRound) return;
     if (
       delta > 0 &&
-      isOptionLockedByOtherCategory(
-        currentRound,
-        selections,
-        category.id,
-        optionId
-      )
+      getLockingCategoryLabel(currentRound, selections, category.id, optionId)
     ) {
       return;
     }
@@ -311,69 +317,132 @@ export function VotePage() {
     }
   };
 
+  const scrollToCategory = (categoryId: string) => {
+    const el = document.getElementById(`cat-${categoryId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const visibleRevealGroups = getVisibleRevealGroups(settings, aggregates);
+  const showCategoryPills =
+    settings.phase === 'voting' &&
+    currentRound &&
+    !hasVotedCurrentRound &&
+    currentRound.categories.length > 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141413] text-[#EBE9E4]">
-      {/* Header */}
-      <header className="sticky top-0 z-20 bg-[#141413]/95 backdrop-blur border-b border-[#262623] px-4 py-4">
-        <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs tracking-widest uppercase text-[#726F68]">
-              GhostVote
-            </p>
-            <h1 className="text-base font-medium truncate">
-              {settings.eventTitle}
-            </h1>
+    <div className="min-h-screen flex flex-col bg-[#131312] text-[#EEEDE8]">
+      {/* Liquid Glass Sticky Header */}
+      <header className="sticky top-0 z-20 glass-bar border-b px-4 py-3.5">
+        <div className="max-w-lg mx-auto space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] tracking-[0.22em] uppercase text-[#74716A]">
+                GhostVote
+              </p>
+              <h1 className="text-[15px] font-medium truncate text-[#EEEDE8]">
+                {settings.eventTitle}
+              </h1>
+            </div>
+
+            <span
+              className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border tabular-nums ${
+                settings.phase === 'voting'
+                  ? 'bg-[#74A07D]/15 text-[#92BD9A] border-[#74A07D]/35'
+                  : settings.phase === 'closed'
+                    ? 'bg-[#D4A459]/15 text-[#E3B873] border-[#D4A459]/35'
+                    : 'bg-white/[0.06] text-[#EEEDE8] border-white/[0.12]'
+              }`}
+            >
+              {settings.phase === 'voting'
+                ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
+                : settings.phase === 'closed'
+                  ? '投票已截止'
+                  : '開票結果'}
+            </span>
           </div>
 
-          <span
-            className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border ${
-              settings.phase === 'voting'
-                ? 'bg-[#6F9475]/15 text-[#8BB892] border-[#6F9475]/30'
-                : settings.phase === 'closed'
-                  ? 'bg-[#C99A52]/15 text-[#E0B36B] border-[#C99A52]/30'
-                  : 'bg-[#EBE9E4]/10 text-[#EBE9E4] border-[#464640]'
-            }`}
-          >
-            {settings.phase === 'voting'
-              ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
-              : settings.phase === 'closed'
-                ? '已截止'
-                : '開票結果'}
-          </span>
+          {/* Sticky Round Title + Category Progress Pills */}
+          {showCategoryPills && currentRound && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1">
+              {currentRound.categories.map((cat) => {
+                const count = selections[cat.id]?.length ?? 0;
+                const done = count === cat.maxVotes;
+                const tokens = getToneTokens(cat.label, cat.tone);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => scrollToCategory(cat.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-colors tabular-nums ${
+                      done
+                        ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
+                        : 'glass-pill text-[#A5A29A] hover:text-[#EEEDE8]'
+                    }`}
+                  >
+                    {done ? (
+                      <Check className="w-3 h-3 stroke-[2.5]" />
+                    ) : (
+                      <span className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`} />
+                    )}
+                    <span className="max-w-[120px] truncate">{cat.label}</span>
+                    <span className="font-mono text-[11px] opacity-85">
+                      {count}/{cat.maxVotes}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </header>
 
       {/* Main Content */}
       <main className="flex-1 px-4 py-6 max-w-lg w-full mx-auto">
         {settings.phase === 'voting' && currentRound && (
-          <>
+          <div key={`voting-${currentRound.id}`} className="animate-stage-enter">
             {hasVotedCurrentRound ? (
-              <div className="mt-10 bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-8 text-center space-y-4">
-                <CheckCircle2 className="w-12 h-12 mx-auto text-[#6F9475]" />
+              <div className="mt-8 glass-card rounded-2xl p-8 text-center space-y-5">
+                <div className="w-14 h-14 mx-auto rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 flex items-center justify-center">
+                  <CheckCircle2 className="w-7 h-7 text-[#92BD9A]" />
+                </div>
                 <div className="space-y-1.5">
-                  <p className="text-xs text-[#726F68] tracking-wider">
+                  <p className="text-xs text-[#74716A] tracking-wider">
                     {currentRound.title}
                   </p>
-                  <h2 className="text-xl font-medium">已完成本輪投票！</h2>
+                  <h2 className="text-xl font-medium text-[#F6F5F0]">
+                    已完成本輪投票
+                  </h2>
                 </div>
-                <p className="text-sm text-[#A3A098] leading-relaxed">
-                  您的匿名選票已安全送出。請稍候主持人切換至下一輪，或等待全場統一開票。
+                <p className="text-sm text-[#A5A29A] leading-relaxed">
+                  您的匿名選票已安全送出。請稍候主持人切換下一輪，或等待全場統一開票。
                 </p>
-                <div className="pt-2 text-xs text-[#726F68]">
-                  畫面將隨主持人進度自動更新，無需重新整理
-                </div>
+
+                {anonymousCode && (
+                  <div className="pt-1">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-pill text-xs text-[#A5A29A]">
+                      <span>你的匿名代號</span>
+                      <strong className="font-mono text-sm text-[#EEEDE8] tracking-wider">
+                        {anonymousCode}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-[#74716A]">
+                  畫面將隨主持人進度自動同步，無需重新整理
+                </p>
               </div>
             ) : (
-              <div className="space-y-6 pb-28">
-                <div className="space-y-1">
-                  <h2 className="text-xl font-medium tracking-tight">
+              <div className="space-y-6 pb-32">
+                <div className="space-y-1.5">
+                  <h2 className="text-xl font-medium tracking-tight text-[#F6F5F0]">
                     {currentRound.title}
                   </h2>
                   {!currentRound.allowSameOptionAcrossCategories &&
                     currentRound.categories.length > 1 && (
-                      <p className="text-xs text-[#A3A098]">
+                      <p className="text-xs text-[#A5A29A]">
                         本輪規則：不同子題不可投給同一個候選項
                       </p>
                     )}
@@ -384,18 +453,25 @@ export function VotePage() {
                   const isFilled = chosen.length === category.maxVotes;
                   const useStepper =
                     category.allowDuplicateOption && category.maxVotes > 1;
+                  const tokens = getToneTokens(category.label, category.tone);
 
                   return (
                     <section
                       key={category.id}
-                      className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-4 space-y-3"
+                      id={`cat-${category.id}`}
+                      className="scroll-mt-28 glass-card rounded-2xl p-4 sm:p-5 space-y-3.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <h3 className="text-base font-medium">
-                            {category.label}
-                          </h3>
-                          <p className="text-xs text-[#A3A098]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${tokens.dot}`}
+                            />
+                            <h3 className="text-base font-medium text-[#F6F5F0] truncate">
+                              {category.label}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-[#A5A29A] pl-4">
                             請投滿 {category.maxVotes} 票
                             {category.allowDuplicateOption &&
                             category.maxVotes > 1
@@ -404,13 +480,13 @@ export function VotePage() {
                           </p>
                         </div>
                         <span
-                          className={`px-2.5 py-1 rounded-md text-xs font-mono font-medium ${
+                          className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-mono font-medium border tabular-nums ${
                             isFilled
-                              ? 'bg-[#6F9475]/20 text-[#8BB892]'
-                              : 'bg-[#262623] text-[#A3A098]'
+                              ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
+                              : 'glass-pill text-[#A5A29A]'
                           }`}
                         >
-                          已選 {chosen.length} / {category.maxVotes}
+                          已選 {chosen.length} / {category.maxVotes} 票
                         </span>
                       </div>
 
@@ -420,12 +496,13 @@ export function VotePage() {
                             (id) => id === option.id
                           ).length;
                           const isSelected = count > 0;
-                          const isLockedByOther = isOptionLockedByOtherCategory(
+                          const lockingLabel = getLockingCategoryLabel(
                             currentRound,
                             selections,
                             category.id,
                             option.id
                           );
+                          const isLockedByOther = lockingLabel !== null;
 
                           if (useStepper) {
                             const canIncrement =
@@ -434,22 +511,23 @@ export function VotePage() {
                             return (
                               <div
                                 key={option.id}
-                                className={`flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-colors ${
+                                className={`min-h-[54px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all duration-200 ${
                                   isLockedByOther
-                                    ? 'bg-[#171716] border-[#262623] opacity-45'
+                                    ? 'bg-white/[0.015] border-white/[0.04] opacity-55'
                                     : isSelected
-                                      ? 'bg-[#232824] border-[#6F9475]'
-                                      : 'bg-[#181816] border-[#31312D]'
+                                      ? tokens.surfaceActive
+                                      : 'bg-white/[0.025] border-white/[0.07]'
                                 }`}
                               >
-                                <div className="min-w-0">
-                                  <p className="text-base font-medium truncate">
+                                <div className="min-w-0 space-y-1">
+                                  <p className="text-[15px] font-medium truncate">
                                     {option.name}
                                   </p>
                                   {isLockedByOther && (
-                                    <p className="text-xs text-[#726F68] mt-0.5 flex items-center gap-1">
-                                      <Lock className="w-3 h-3" /> 已於其他子題選取
-                                    </p>
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#A5A29A]">
+                                      <Lock className="w-3 h-3 shrink-0" />
+                                      已於「{lockingLabel}」選擇
+                                    </span>
                                   )}
                                 </div>
 
@@ -461,11 +539,11 @@ export function VotePage() {
                                       handleAdjustCount(category, option.id, -1)
                                     }
                                     aria-label={`減少 ${option.name} 票數`}
-                                    className="w-10 h-10 rounded-lg bg-[#262623] border border-[#3A3A35] flex items-center justify-center disabled:opacity-30 active:scale-95 transition"
+                                    className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center disabled:opacity-25 active:scale-95 transition"
                                   >
                                     <Minus className="w-4 h-4" />
                                   </button>
-                                  <span className="w-7 text-center font-mono text-base font-semibold">
+                                  <span className="w-7 text-center font-mono tabular-nums text-base font-semibold">
                                     {count}
                                   </span>
                                   <button
@@ -475,7 +553,7 @@ export function VotePage() {
                                       handleAdjustCount(category, option.id, 1)
                                     }
                                     aria-label={`增加 ${option.name} 票數`}
-                                    className="w-10 h-10 rounded-lg bg-[#262623] border border-[#3A3A35] flex items-center justify-center disabled:opacity-30 active:scale-95 transition"
+                                    className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center disabled:opacity-25 active:scale-95 transition"
                                   >
                                     <Plus className="w-4 h-4" />
                                   </button>
@@ -499,34 +577,37 @@ export function VotePage() {
                               onClick={() =>
                                 handleToggleOption(category, option.id)
                               }
-                              className={`w-full text-left flex items-center justify-between gap-3 px-4 py-4 rounded-xl border transition-colors active:scale-[0.99] ${
+                              className={`w-full min-h-[54px] text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-150 active:scale-[0.985] ${
                                 isLockedByOther
-                                  ? 'bg-[#171716] border-[#262623] opacity-40 cursor-not-allowed'
+                                  ? 'bg-white/[0.015] border-white/[0.04] opacity-55 cursor-not-allowed'
                                   : isSelected
-                                    ? 'bg-[#232824] border-[#6F9475] text-[#F5F4F0]'
+                                    ? `${tokens.surfaceActive} text-[#F6F5F0]`
                                     : isQuotaFullForUnselected
-                                      ? 'bg-[#181816] border-[#262623] opacity-55 cursor-not-allowed'
-                                      : 'bg-[#181816] border-[#31312D] hover:border-[#464640]'
+                                      ? 'bg-white/[0.015] border-white/[0.05] opacity-45 cursor-not-allowed'
+                                      : 'bg-white/[0.025] border-white/[0.07] hover:border-white/[0.16] hover:bg-white/[0.04]'
                               }`}
                             >
-                              <div className="min-w-0">
-                                <p className="text-base font-medium truncate">
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-[15px] font-medium truncate">
                                   {option.name}
                                 </p>
                                 {isLockedByOther && (
-                                  <p className="text-xs text-[#726F68] mt-0.5 flex items-center gap-1">
-                                    <Lock className="w-3 h-3" /> 已於其他子題選取
-                                  </p>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] text-[#A5A29A]">
+                                    <Lock className="w-3 h-3 shrink-0" />
+                                    已於「{lockingLabel}」選擇
+                                  </span>
                                 )}
                               </div>
                               <div
-                                className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                                className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-all duration-150 ${
                                   isSelected
-                                    ? 'bg-[#6F9475] border-[#6F9475] text-[#141413]'
-                                    : 'border-[#464640]'
+                                    ? `${tokens.barFill} border-transparent text-[#131312] scale-105`
+                                    : 'border-white/[0.2]'
                                 }`}
                               >
-                                {isSelected && <Check className="w-4 h-4 stroke-[2.5]" />}
+                                {isSelected && (
+                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                )}
                               </div>
                             </button>
                           );
@@ -537,60 +618,75 @@ export function VotePage() {
                 })}
 
                 {submitError && (
-                  <div className="p-3.5 rounded-xl bg-[#C96B5B]/15 border border-[#C96B5B]/40 text-sm text-[#E59284]">
+                  <div className="p-3.5 rounded-xl bg-[#D67A6A]/15 border border-[#D67A6A]/40 text-sm text-[#E59789]">
                     {submitError}
                   </div>
                 )}
 
-                {/* Fixed bottom submit bar */}
-                <div className="fixed bottom-0 inset-x-0 bg-[#141413]/95 backdrop-blur border-t border-[#262623] p-4 z-20">
-                  <div className="max-w-lg mx-auto">
+                {/* Liquid Glass Sticky Bottom Action Bar */}
+                <div className="fixed bottom-0 inset-x-0 glass-bar border-t px-4 py-3.5 z-20">
+                  <div className="max-w-lg mx-auto space-y-2">
+                    {!validation.valid &&
+                      remainingStats.remainingVotes > 0 && (
+                        <p className="text-center text-xs text-[#A5A29A] tabular-nums">
+                          還差{' '}
+                          <strong className="text-[#EEEDE8] font-medium">
+                            {remainingStats.remainingVotes}
+                          </strong>{' '}
+                          票（{remainingStats.remainingCategories}{' '}
+                          個子題）即可送出
+                        </p>
+                      )}
                     <button
                       type="button"
                       disabled={!validation.valid || submitting}
                       onClick={() => setConfirmOpen(true)}
-                      className="w-full py-4 rounded-xl font-medium text-base flex items-center justify-center gap-2 transition-colors bg-[#6F9475] text-[#141413] hover:bg-[#7FA685] disabled:bg-[#262623] disabled:text-[#726F68] disabled:cursor-not-allowed"
+                      className="w-full py-3.5 rounded-xl font-semibold text-[15px] flex items-center justify-center gap-2 transition-all duration-200 bg-[#74A07D] text-[#131312] hover:bg-[#84B08D] active:scale-[0.99] disabled:bg-white/[0.06] disabled:text-[#74716A] disabled:border disabled:border-white/[0.06] disabled:cursor-not-allowed"
                     >
                       {submitting ? (
                         <>
                           <Loader2 className="w-5 h-5 animate-spin" />
                           送出中…
                         </>
-                      ) : (
+                      ) : validation.valid ? (
                         <>
                           <Send className="w-4 h-4" />
                           一次送出本輪投票
                         </>
+                      ) : (
+                        <>請完成全部子題選擇</>
                       )}
                     </button>
                   </div>
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {settings.phase === 'closed' && (
-          <div className="mt-10 bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-8 text-center space-y-4">
-            <Lock className="w-11 h-11 mx-auto text-[#C99A52]" />
+          <div className="mt-10 glass-card rounded-2xl p-8 text-center space-y-4 animate-stage-enter">
+            <div className="w-14 h-14 mx-auto rounded-full bg-[#D4A459]/15 border border-[#D4A459]/35 flex items-center justify-center">
+              <Lock className="w-6 h-6 text-[#E3B873]" />
+            </div>
             <h2 className="text-xl font-medium">所有輪次投票已截止</h2>
-            <p className="text-sm text-[#A3A098] leading-relaxed">
+            <p className="text-sm text-[#A5A29A] leading-relaxed">
               感謝參與！現場即將統一開票，請保持畫面開啟或看向大螢幕。
             </p>
           </div>
         )}
 
         {settings.phase === 'revealed' && (
-          <div className="space-y-6 pb-8">
-            <div className="flex items-center gap-2 text-[#8BB892]">
+          <div className="space-y-6 pb-8 animate-stage-enter">
+            <div className="flex items-center gap-2 text-[#92BD9A]">
               <Sparkles className="w-5 h-5" />
               <h2 className="text-lg font-medium">開票結果同步中</h2>
             </div>
 
             {visibleRevealGroups.length === 0 ? (
-              <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-8 text-center space-y-2">
+              <div className="glass-card rounded-2xl p-8 text-center space-y-2">
                 <p className="text-base font-medium">即將揭曉開票結果…</p>
-                <p className="text-sm text-[#A3A098]">
+                <p className="text-sm text-[#A5A29A]">
                   請注視大螢幕，等待主持人翻牌。
                 </p>
               </div>
@@ -604,14 +700,14 @@ export function VotePage() {
                     return (
                       <section
                         key={`hold-${group.groupIndex}`}
-                        className="bg-[#1E1E1C] border border-[#C99A52]/40 rounded-2xl p-6 text-center space-y-2.5"
+                        className="glass-card border-[#D4A459]/40 rounded-2xl p-6 text-center space-y-2.5 animate-card-reveal"
                       >
-                        <Flame className="w-8 h-8 mx-auto text-[#E0B36B] animate-pulse" />
-                        <p className="text-xs text-[#A3A098]">
+                        <Flame className="w-8 h-8 mx-auto text-[#E3B873] animate-pulse" />
+                        <p className="text-xs text-[#A5A29A]">
                           {group.subtitle}
                         </p>
                         <h3 className="text-lg font-medium">{group.title}</h3>
-                        <p className="text-sm text-[#E0B36B]">
+                        <p className="text-sm text-[#E3B873]">
                           大螢幕正在緊張唱票中… 結果將於唱票結束後自動同步
                         </p>
                       </section>
@@ -619,7 +715,10 @@ export function VotePage() {
                   }
 
                   return (
-                    <div key={`group-${group.groupIndex}`} className="space-y-5">
+                    <div
+                      key={`group-${group.groupIndex}`}
+                      className="space-y-5 animate-card-reveal"
+                    >
                       {group.steps.map((step) => {
                         const resolved = resolveStepData(
                           settings,
@@ -638,16 +737,16 @@ export function VotePage() {
                             key={`${step.roundId}-${step.categoryId}`}
                             className="space-y-3"
                           >
-                            <div className="flex items-baseline justify-between">
+                            <div className="flex items-baseline justify-between gap-2">
                               <div>
-                                <p className="text-xs text-[#726F68]">
+                                <p className="text-xs text-[#74716A]">
                                   {step.roundTitle}
                                 </p>
                                 <h3 className="text-lg font-medium">
                                   {step.categoryLabel}
                                 </h3>
                               </div>
-                              <span className="text-xs text-[#A3A098] font-mono">
+                              <span className="text-xs text-[#A5A29A] font-mono tabular-nums">
                                 {step.isCombined
                                   ? `累計 ${resolved.aggregate?.voterCount ?? 0} 人次`
                                   : `共 ${resolved.aggregate?.voterCount ?? 0} 人參與本輪`}
@@ -657,6 +756,8 @@ export function VotePage() {
                               items={ranked}
                               size="compact"
                               animationKey={`${step.roundId}-${step.categoryId}`}
+                              categoryLabel={step.categoryLabel}
+                              categoryTone={step.tone}
                             />
                           </section>
                         );
@@ -671,46 +772,54 @@ export function VotePage() {
       </main>
 
       {/* Subtle footer with anonymousCode */}
-      <footer className="px-4 py-4 text-center text-xs text-[#726F68] border-t border-[#1E1E1C]">
+      <footer className="px-4 py-4 text-center text-xs text-[#74716A] border-t border-white/[0.05]">
         {anonymousCode && (
           <span>
-            你的匿名代號：
-            <strong className="font-mono text-[#A3A098] font-medium ml-1">
+            匿名代號
+            <strong className="font-mono text-[#A5A29A] font-medium ml-1.5 tracking-wider">
               {anonymousCode}
             </strong>
           </span>
         )}
       </footer>
 
-      {/* Confirmation Modal */}
+      {/* Liquid Glass Confirmation Modal */}
       {confirmOpen && currentRound && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#1E1E1C] border border-[#464640] rounded-2xl p-6 space-y-5">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md glass-card border-white/[0.14] rounded-2xl p-6 space-y-5 animate-card-reveal">
             <div className="space-y-1">
-              <h3 className="text-lg font-medium">確認送出本輪投票？</h3>
-              <p className="text-xs text-[#A3A098]">
-                送出後將無法修改本輪選擇，請確認以下投票內容：
+              <h3 className="text-lg font-medium text-[#F6F5F0]">
+                確認送出本輪投票？
+              </h3>
+              <p className="text-xs text-[#A5A29A]">
+                送出後將無法修改本輪選擇，請核對以下投票清單：
               </p>
             </div>
 
-            <div className="space-y-2.5 bg-[#141413] border border-[#31312D] rounded-xl p-4">
+            <div className="space-y-3 bg-black/35 border border-white/[0.07] rounded-xl p-4">
               {currentRound.categories.map((cat) => {
                 const chosen = selections[cat.id] ?? [];
                 const counts = new Map<string, number>();
-                chosen.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
+                chosen.forEach((id) =>
+                  counts.set(id, (counts.get(id) ?? 0) + 1)
+                );
                 const labels = Array.from(counts.entries()).map(([id, cnt]) => {
                   const name =
                     currentRound.options.find((o) => o.id === id)?.name ?? id;
                   return cnt > 1 ? `${name} ×${cnt}` : name;
                 });
+                const tokens = getToneTokens(cat.label, cat.tone);
 
                 return (
                   <div
                     key={cat.id}
                     className="flex items-start justify-between gap-4 text-sm"
                   >
-                    <span className="text-[#A3A098] shrink-0">{cat.label}</span>
-                    <span className="text-right font-medium text-[#EBE9E4]">
+                    <span className="text-[#A5A29A] shrink-0 flex items-center gap-1.5">
+                      <span className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`} />
+                      {cat.label}
+                    </span>
+                    <span className="text-right font-medium text-[#F6F5F0]">
                       {labels.join('、')}
                     </span>
                   </div>
@@ -723,7 +832,7 @@ export function VotePage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => setConfirmOpen(false)}
-                className="py-3.5 rounded-xl bg-[#262623] hover:bg-[#31312D] text-sm font-medium transition-colors"
+                className="py-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-sm font-medium transition-colors"
               >
                 返回修改
               </button>
@@ -731,7 +840,7 @@ export function VotePage() {
                 type="button"
                 disabled={submitting}
                 onClick={handleConfirmSubmit}
-                className="py-3.5 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="py-3.5 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 確認送出

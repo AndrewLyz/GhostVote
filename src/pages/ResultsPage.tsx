@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   FastForward,
   Loader2,
+  Lock,
   Maximize,
   Minimize,
   Sparkles,
@@ -22,6 +24,7 @@ import {
   resolveRevealScope,
   resolveStepData,
 } from '../domain/reveal';
+import { getToneTokens } from '../domain/theme';
 import type { EventSettings, RoundAggregate } from '../domain/types';
 import { getVotingUrl } from '../utils/url';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
@@ -95,7 +98,6 @@ export function ResultsPage() {
       return;
     }
 
-    // scope === 'category' | 'round'
     if (nextStep === 0) {
       setFocusedGroupIndex(0);
       setCountdown(null);
@@ -154,8 +156,8 @@ export function ResultsPage() {
 
   if (settings === undefined) {
     return (
-      <div className="min-h-screen flex items-center justify-center gap-3 text-[#A3A098]">
-        <Loader2 className="w-7 h-7 animate-spin text-[#6F9475]" />
+      <div className="min-h-screen flex items-center justify-center gap-3 text-[#A5A29A]">
+        <Loader2 className="w-7 h-7 animate-spin text-[#74A07D]" />
         <span className="text-lg">載入投影看板中…</span>
       </div>
     );
@@ -165,7 +167,7 @@ export function ResultsPage() {
     return (
       <div className="min-h-screen flex items-center justify-center p-8 text-center">
         <div className="space-y-3">
-          <p className="text-sm uppercase tracking-[0.25em] text-[#726F68]">
+          <p className="text-sm uppercase tracking-[0.25em] text-[#74716A]">
             GhostVote Projector
           </p>
           <h1 className="text-3xl font-medium">等待主持人初始化活動</h1>
@@ -192,14 +194,14 @@ export function ResultsPage() {
     visibleGroups[visibleGroups.length - 1];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141413] text-[#EBE9E4] p-6 md:p-10">
+    <div className="min-h-screen flex flex-col bg-[#131312] text-[#EEEDE8] px-6 py-6 md:px-12 md:py-9">
       {/* Top Bar */}
-      <header className="flex items-center justify-between gap-4 pb-6 border-b border-[#262623]">
-        <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-[#726F68]">
+      <header className="flex items-center justify-between gap-4 pb-6 border-b border-white/[0.07]">
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-[0.28em] text-[#74716A]">
             GhostVote
           </p>
-          <h1 className="text-2xl md:text-4xl font-medium tracking-tight mt-0.5">
+          <h1 className="text-2xl md:text-4xl font-medium tracking-tight mt-0.5 truncate text-[#F6F5F0]">
             {settings.eventTitle}
           </h1>
         </div>
@@ -212,7 +214,7 @@ export function ResultsPage() {
                 setSkipSignal((s) => s + 1);
                 setTallyRunning(false);
               }}
-              className="px-3.5 py-2.5 rounded-xl bg-[#262623] hover:bg-[#31312D] border border-[#464640] text-sm text-[#E0B36B] flex items-center gap-1.5 transition-colors"
+              className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#E3B873] flex items-center gap-1.5 transition-colors"
             >
               <FastForward className="w-4 h-4" /> 略過動畫
             </button>
@@ -221,7 +223,7 @@ export function ResultsPage() {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="px-4 py-2.5 rounded-xl bg-[#1E1E1C] hover:bg-[#262623] border border-[#31312D] text-sm text-[#A3A098] hover:text-[#EBE9E4] flex items-center gap-2 transition-colors"
+            className="px-4 py-2.5 rounded-xl glass-pill hover:bg-white/[0.08] text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-2 transition-colors"
           >
             {isFullscreen ? (
               <>
@@ -237,53 +239,70 @@ export function ResultsPage() {
       </header>
 
       {/* Main Projector Body */}
-      <main className="flex-1 flex flex-col justify-center py-8 max-w-6xl w-full mx-auto">
+      <main className="flex-1 flex flex-col justify-center py-8 max-w-7xl w-full mx-auto">
         {/* PHASE: VOTING */}
         {settings.phase === 'voting' && currentRound && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+          <div
+            key={`voting-${currentRound.id}`}
+            className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center animate-stage-enter"
+          >
             <div className="space-y-8">
-              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#6F9475]/15 border border-[#6F9475]/35 text-[#8BB892] text-lg font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#8BB892] animate-pulse" />
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 text-[#92BD9A] text-lg font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#92BD9A] animate-pulse" />
                 第 {settings.currentRoundIndex + 1} / {settings.rounds.length}{' '}
                 輪進行中
               </div>
 
-              <div className="space-y-3">
-                <h2 className="text-4xl md:text-5xl font-medium leading-tight">
+              <div className="space-y-4">
+                <h2 className="text-4xl md:text-6xl font-medium leading-tight tracking-tight text-[#F6F5F0]">
                   {currentRound.title}
                 </h2>
-                <p className="text-xl text-[#A3A098]">
-                  本輪子題：
-                  {currentRound.categories.map((c) => c.label).join(' ／ ')}
-                </p>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  {currentRound.categories.map((cat) => {
+                    const tokens = getToneTokens(cat.label, cat.tone);
+                    return (
+                      <span
+                        key={cat.id}
+                        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-base ${tokens.badgeBg}`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${tokens.dot}`} />
+                        {cat.label}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-6 inline-flex items-center gap-5">
-                <Users className="w-10 h-10 text-[#6F9475]" />
+              <div className="glass-card rounded-2xl p-6 inline-flex items-center gap-6">
+                <div className="w-14 h-14 rounded-2xl bg-[#74A07D]/15 border border-[#74A07D]/35 flex items-center justify-center">
+                  <Users className="w-7 h-7 text-[#92BD9A]" />
+                </div>
                 <div>
-                  <p className="text-sm text-[#A3A098] tracking-wide">
+                  <p className="text-sm text-[#A5A29A] tracking-wide">
                     本輪已投票人數
                   </p>
-                  <p className="text-5xl font-mono font-semibold text-[#F5F4F0] mt-1">
+                  <p className="text-5xl md:text-6xl font-mono tabular-nums font-semibold text-[#F6F5F0] mt-1">
                     {currentVoterCount}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center bg-[#1E1E1C] border border-[#31312D] rounded-3xl p-8 md:p-10 space-y-5">
-              <div className="bg-[#F5F4F0] p-5 rounded-2xl">
+            <div className="flex flex-col items-center justify-center glass-card rounded-3xl p-8 md:p-12 space-y-6">
+              <div className="bg-[#F6F5F0] p-6 rounded-2xl shadow-lg">
                 <QRCodeSVG
                   value={votingUrl}
-                  size={280}
+                  size={300}
                   level="M"
-                  bgColor="#F5F4F0"
-                  fgColor="#141413"
+                  bgColor="#F6F5F0"
+                  fgColor="#131312"
                 />
               </div>
-              <div className="text-center space-y-1">
-                <p className="text-xl font-medium">掃碼加入匿名投票</p>
-                <p className="text-sm text-[#A3A098] font-mono break-all">
+              <div className="text-center space-y-1.5">
+                <p className="text-2xl font-medium text-[#F6F5F0]">
+                  掃碼加入匿名投票
+                </p>
+                <p className="text-sm text-[#A5A29A] font-mono break-all">
                   {votingUrl}
                 </p>
               </div>
@@ -293,16 +312,20 @@ export function ResultsPage() {
 
         {/* PHASE: CLOSED */}
         {settings.phase === 'closed' && (
-          <div className="text-center space-y-8 py-12">
-            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#C99A52]/15 border border-[#C99A52]/35 text-[#E0B36B] text-lg font-medium">
+          <div
+            key="phase-closed"
+            className="text-center space-y-8 py-14 animate-stage-enter"
+          >
+            <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-[#D4A459]/15 border border-[#D4A459]/35 text-[#E3B873] text-lg font-medium">
+              <Lock className="w-5 h-5" />
               全部輪次投票已截止
             </div>
-            <h2 className="text-4xl md:text-6xl font-medium tracking-tight">
+            <h2 className="text-5xl md:text-7xl font-medium tracking-tight text-[#F6F5F0]">
               準備統一開票…
             </h2>
-            <p className="text-2xl text-[#A3A098]">
+            <p className="text-2xl md:text-3xl text-[#A5A29A] tabular-nums">
               最高單輪累計{' '}
-              <span className="font-mono text-[#F5F4F0] font-semibold text-3xl mx-1">
+              <span className="font-mono text-[#F6F5F0] font-semibold text-4xl mx-1.5">
                 {maxRoundVoterCount}
               </span>{' '}
               位匿名參與者完成投票
@@ -312,124 +335,193 @@ export function ResultsPage() {
 
         {/* PHASE: REVEALED */}
         {settings.phase === 'revealed' && (
-          <>
+          <div key="phase-revealed" className="animate-stage-enter space-y-7">
             {countdown !== null ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-6">
-                <p className="text-2xl text-[#A3A098] tracking-widest">
+                <p className="text-2xl md:text-3xl text-[#A5A29A] tracking-widest">
                   即將揭曉：{activeGroup?.title}
                 </p>
                 <div
                   key={countdown}
-                  className="text-[9rem] leading-none font-mono font-semibold text-[#8BB892] animate-countdown-step"
+                  className="text-[10rem] leading-none font-mono tabular-nums font-semibold text-[#E3B873] animate-countdown-step"
                 >
                   {countdown}
                 </div>
               </div>
             ) : !isSingleShot ? (
               visibleGroups.length === 0 || !activeGroup ? (
-                <div className="text-center space-y-5 py-20">
-                  <Sparkles className="w-14 h-14 mx-auto text-[#C99A52]" />
-                  <h2 className="text-4xl md:text-5xl font-medium">
-                    開票時刻到來
-                  </h2>
-                  <p className="text-xl text-[#A3A098]">
-                    等待主持人揭曉第 1 {revealScope === 'round' ? '輪' : '個子題'}
-                    （共 {allGroups.length}{' '}
-                    {revealScope === 'round' ? '輪' : '項'}）…
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-8">
-                  <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <p className="text-lg text-[#8BB892] font-medium">
-                        {activeGroup.subtitle}
-                      </p>
-                      <h2 className="text-4xl md:text-5xl font-semibold">
-                        {activeGroup.title}
-                      </h2>
+                /* Unrevealed Liquid Glass Mystery Cards */
+                <div className="space-y-10 py-6">
+                  <div className="text-center space-y-3">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-pill text-sm text-[#E3B873]">
+                      <Sparkles className="w-4 h-4" />
+                      開票時刻到來
                     </div>
-
-                    {visibleGroups.length > 1 && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={activeGroup.groupIndex <= 1}
-                          onClick={() =>
-                            setFocusedGroupIndex((i) => Math.max(1, i - 1))
-                          }
-                          aria-label="上一項已揭曉結果"
-                          className="p-2.5 rounded-xl bg-[#1E1E1C] border border-[#31312D] disabled:opacity-30 hover:bg-[#262623]"
-                        >
-                          <ChevronLeft className="w-5 h-5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={activeGroup.groupIndex >= visibleGroups.length}
-                          onClick={() =>
-                            setFocusedGroupIndex((i) =>
-                              Math.min(visibleGroups.length, i + 1)
-                            )
-                          }
-                          aria-label="下一項已揭曉結果"
-                          className="p-2.5 rounded-xl bg-[#1E1E1C] border border-[#31312D] disabled:opacity-30 hover:bg-[#262623]"
-                        >
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
-                      </div>
-                    )}
+                    <h2 className="text-4xl md:text-5xl font-medium text-[#F6F5F0]">
+                      等待主持人依序揭曉
+                    </h2>
                   </div>
 
-                  <div
-                    className={
-                      activeGroup.steps.length > 1
-                        ? 'grid grid-cols-1 lg:grid-cols-2 gap-8'
-                        : ''
-                    }
-                  >
-                    {activeGroup.steps.map((step) => {
-                      const resolved = resolveStepData(
-                        settings,
-                        step,
-                        aggregates
-                      );
-                      if (!resolved) return null;
-                      const shouldAnimate =
-                        animateGroupIndex === activeGroup.groupIndex;
-
-                      return (
-                        <div key={`${step.roundId}-${step.categoryId}`}>
-                          <TallyResultCard
-                            round={resolved.round}
-                            categoryId={step.categoryId}
-                            categoryLabel={step.categoryLabel}
-                            aggregate={resolved.aggregate}
-                            animate={shouldAnimate}
-                            skipSignal={skipSignal}
-                            size={
-                              activeGroup.steps.length > 1
-                                ? 'compact'
-                                : 'projector'
-                            }
-                            chartVariant="vertical"
-                            animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
-                            onFinished={() => setTallyRunning(false)}
-                          />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
+                    {allGroups.map((group) => (
+                      <div
+                        key={group.groupIndex}
+                        className="glass-card rounded-2xl p-6 flex flex-col justify-between gap-5 min-h-[156px]"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono tabular-nums text-xs px-2.5 py-1 rounded-full glass-pill text-[#A5A29A]">
+                            #{group.groupIndex}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#74716A]">
+                            <Lock className="w-3.5 h-3.5" /> 尚未揭曉
+                          </span>
                         </div>
-                      );
-                    })}
+                        <div className="space-y-1">
+                          <p className="text-xs text-[#74716A]">
+                            {group.subtitle}
+                          </p>
+                          <p className="text-2xl font-medium text-[#EEEDE8]/85">
+                            {group.title}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-7">
+                  {/* Top Frosted Reveal Progress Rail */}
+                  {allGroups.length > 1 && (
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                        {allGroups.map((group) => {
+                          const isRevealed =
+                            group.groupIndex <= visibleGroups.length;
+                          const isFocused =
+                            group.groupIndex === activeGroup.groupIndex;
+                          return (
+                            <button
+                              key={group.groupIndex}
+                              type="button"
+                              disabled={!isRevealed}
+                              onClick={() =>
+                                setFocusedGroupIndex(group.groupIndex)
+                              }
+                              className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs md:text-sm border transition-all tabular-nums ${
+                                isFocused
+                                  ? 'bg-white/[0.12] border-white/[0.28] text-[#F6F5F0] font-medium'
+                                  : isRevealed
+                                    ? 'glass-pill text-[#A5A29A] hover:text-[#EEEDE8]'
+                                    : 'bg-white/[0.02] border-white/[0.05] text-[#74716A] cursor-not-allowed'
+                              }`}
+                            >
+                              {isRevealed ? (
+                                <Check className="w-3.5 h-3.5 text-[#92BD9A]" />
+                              ) : (
+                                <Lock className="w-3 h-3" />
+                              )}
+                              <span>
+                                #{group.groupIndex} {group.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {visibleGroups.length > 1 && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={activeGroup.groupIndex <= 1}
+                            onClick={() =>
+                              setFocusedGroupIndex((i) => Math.max(1, i - 1))
+                            }
+                            aria-label="上一項已揭曉結果"
+                            className="p-2.5 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
+                          >
+                            <ChevronLeft className="w-5 h-5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              activeGroup.groupIndex >= visibleGroups.length
+                            }
+                            onClick={() =>
+                              setFocusedGroupIndex((i) =>
+                                Math.min(visibleGroups.length, i + 1)
+                              )
+                            }
+                            aria-label="下一項已揭曉結果"
+                            className="p-2.5 rounded-xl glass-pill disabled:opacity-25 hover:bg-white/[0.08]"
+                          >
+                            <ChevronRight className="w-5 h-5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Active Revealed Group */}
+                  <div
+                    key={`revealed-group-${activeGroup.groupIndex}`}
+                    className="space-y-6 animate-card-reveal"
+                  >
+                    <p className="text-base md:text-lg text-[#A5A29A] font-medium">
+                      {activeGroup.subtitle}
+                    </p>
+
+                    <div
+                      className={
+                        activeGroup.steps.length > 1
+                          ? 'grid grid-cols-1 lg:grid-cols-2 gap-8'
+                          : ''
+                      }
+                    >
+                      {activeGroup.steps.map((step) => {
+                        const resolved = resolveStepData(
+                          settings,
+                          step,
+                          aggregates
+                        );
+                        if (!resolved) return null;
+                        const shouldAnimate =
+                          animateGroupIndex === activeGroup.groupIndex;
+
+                        return (
+                          <div key={`${step.roundId}-${step.categoryId}`}>
+                            <TallyResultCard
+                              round={resolved.round}
+                              categoryId={step.categoryId}
+                              categoryLabel={step.categoryLabel}
+                              categoryTone={step.tone}
+                              aggregate={resolved.aggregate}
+                              animate={shouldAnimate}
+                              skipSignal={skipSignal}
+                              size={
+                                activeGroup.steps.length > 1
+                                  ? 'compact'
+                                  : 'projector'
+                              }
+                              chartVariant="vertical"
+                              animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
+                              onFinished={() => setTallyRunning(false)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )
             ) : (
               /* Reveal Scope: combined-all | all */
-              <div className="space-y-8">
+              <div className="space-y-8 animate-card-reveal">
                 {allGroups[0] && (
                   <div className="space-y-1">
-                    <p className="text-base text-[#8BB892] font-medium">
+                    <p className="text-base text-[#92BD9A] font-medium">
                       {allGroups[0].subtitle}
                     </p>
-                    <h2 className="text-3xl md:text-4xl font-semibold">
+                    <h2 className="text-3xl md:text-4xl font-semibold text-[#F6F5F0]">
                       {allGroups[0].title}
                     </h2>
                   </div>
@@ -455,6 +547,7 @@ export function ResultsPage() {
                           round={resolved.round}
                           categoryId={step.categoryId}
                           categoryLabel={step.categoryLabel}
+                          categoryTone={step.tone}
                           roundTitle={step.roundTitle}
                           aggregate={resolved.aggregate}
                           animate={animateGroupIndex === 1}
@@ -474,7 +567,7 @@ export function ResultsPage() {
                 </div>
               </div>
             )}
-          </>
+          </div>
         )}
       </main>
     </div>

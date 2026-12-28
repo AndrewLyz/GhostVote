@@ -78,6 +78,7 @@ export function duplicateRound(source: RoundConfig): RoundConfig {
       label: cat.label,
       maxVotes: cat.maxVotes,
       allowDuplicateOption: cat.allowDuplicateOption,
+      ...(cat.tone ? { tone: cat.tone } : {}),
     })),
   };
 }

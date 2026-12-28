@@ -16,11 +16,16 @@ export interface OptionItem {
   name: string;
 }
 
+export type CategoryTone = 'auto' | 'amber' | 'coral' | 'sage';
+
+export type ResolvedTone = 'amber' | 'coral' | 'sage';
+
 export interface CategoryConfig {
   id: string;
   label: string;
   maxVotes: number;
   allowDuplicateOption: boolean;
+  tone?: CategoryTone;
 }
 
 export interface RoundConfig {
@@ -67,6 +72,7 @@ export interface RevealStepItem {
   categoryId: string;
   categoryLabel: string;
   maxVotes: number;
+  tone?: CategoryTone;
   isCombined?: boolean;
   combinedOptions?: OptionItem[];
   combinedCounts?: Record<string, number>;

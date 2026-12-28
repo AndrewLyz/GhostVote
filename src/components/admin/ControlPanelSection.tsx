@@ -103,13 +103,15 @@ export function ControlPanelSection({
   };
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-6 animate-stage-enter">
       {/* Phase selector */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-4">
+      <div className="glass-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-medium">即時控場面板</h2>
-            <p className="text-xs text-[#A3A098]">
+            <h2 className="text-base font-medium text-[#F6F5F0]">
+              現場階段控制
+            </h2>
+            <p className="text-xs text-[#A5A29A] mt-0.5">
               切換階段或輪次後，所有參與者手機與投影看板將即時同步
             </p>
           </div>
@@ -117,26 +119,33 @@ export function ControlPanelSection({
             href="#/results"
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-[#262623] hover:bg-[#31312D] text-xs font-medium flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition-colors"
           >
             開啟投影看板 <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <button
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('voting')}
-            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'voting'
-                ? 'bg-[#6F9475]/20 border-[#6F9475] text-[#F5F4F0]'
-                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+                ? 'bg-[#74A07D]/20 border-[#74A07D] ring-1 ring-[#74A07D]/50 text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Play className="w-4 h-4 text-[#8BB892]" />
-              投票進行中
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-base font-semibold">
+                <Play className="w-4 h-4 text-[#92BD9A]" />
+                投票進行中
+              </div>
+              {settings.phase === 'voting' && (
+                <span className="px-2 py-0.5 rounded-full bg-[#74A07D]/25 text-[#92BD9A] text-[10px] font-semibold">
+                  目前階段
+                </span>
+              )}
             </div>
             <p className="text-xs opacity-80">開放參與者對當前輪次投票</p>
           </button>
@@ -145,15 +154,22 @@ export function ControlPanelSection({
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('closed')}
-            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'closed'
-                ? 'bg-[#C99A52]/20 border-[#C99A52] text-[#F5F4F0]'
-                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+                ? 'bg-[#D4A459]/20 border-[#D4A459] ring-1 ring-[#D4A459]/50 text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Lock className="w-4 h-4 text-[#E0B36B]" />
-              全部截止（鎖定）
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-base font-semibold">
+                <Lock className="w-4 h-4 text-[#E3B873]" />
+                全部截止（鎖定）
+              </div>
+              {settings.phase === 'closed' && (
+                <span className="px-2 py-0.5 rounded-full bg-[#D4A459]/25 text-[#E3B873] text-[10px] font-semibold">
+                  目前階段
+                </span>
+              )}
             </div>
             <p className="text-xs opacity-80">鎖定投票，準備進入開票</p>
           </button>
@@ -162,15 +178,22 @@ export function ControlPanelSection({
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('revealed')}
-            className={`p-4 rounded-xl border text-left space-y-1 transition-colors ${
+            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'revealed'
-                ? 'bg-[#C96B5B]/20 border-[#C96B5B] text-[#F5F4F0]'
-                : 'bg-[#181816] border-[#31312D] hover:border-[#464640] text-[#A3A098]'
+                ? 'bg-[#D67A6A]/20 border-[#D67A6A] ring-1 ring-[#D67A6A]/50 text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Sparkles className="w-4 h-4 text-[#E59284]" />
-              進入統一開票
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-base font-semibold">
+                <Sparkles className="w-4 h-4 text-[#E59789]" />
+                進入統一開票
+              </div>
+              {settings.phase === 'revealed' && (
+                <span className="px-2 py-0.5 rounded-full bg-[#D67A6A]/25 text-[#E59789] text-[10px] font-semibold">
+                  目前階段
+                </span>
+              )}
             </div>
             <p className="text-xs opacity-80">於大螢幕與手機公開票數結果</p>
           </button>
@@ -178,22 +201,22 @@ export function ControlPanelSection({
       </div>
 
       {/* Round switcher */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-4">
+      <div className="glass-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-[#726F68]">目前開放輪次</p>
-            <h3 className="text-lg font-medium mt-0.5">
+            <p className="text-xs text-[#74716A]">目前開放輪次</p>
+            <h3 className="text-lg font-medium mt-0.5 tabular-nums text-[#F6F5F0]">
               第 {settings.currentRoundIndex + 1} / {settings.rounds.length} 輪：
               {currentRound?.title ?? '—'}
             </h3>
           </div>
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#141413] border border-[#2B2B27] font-mono text-sm">
-            <Users className="w-4 h-4 text-[#6F9475]" />
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl glass-pill font-mono tabular-nums text-sm">
+            <Users className="w-4 h-4 text-[#92BD9A]" />
             <span>{currentVoterCount} 人已投本輪</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3.5">
           <button
             type="button"
             disabled={busy || settings.currentRoundIndex <= 0}
@@ -203,7 +226,7 @@ export function ControlPanelSection({
                 currentRoundIndex: Math.max(0, settings.currentRoundIndex - 1),
               })
             }
-            className="py-3.5 rounded-xl bg-[#262623] hover:bg-[#31312D] disabled:opacity-35 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors"
+            className="py-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.09] disabled:opacity-30 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" /> 上一輪（可補投）
           </button>
@@ -222,7 +245,7 @@ export function ControlPanelSection({
                 ),
               })
             }
-            className="py-3.5 rounded-xl bg-[#6F9475] hover:bg-[#7FA685] text-[#141413] disabled:bg-[#262623] disabled:text-[#726F68] text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
+            className="py-4 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] disabled:bg-white/[0.05] disabled:text-[#74716A] text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
           >
             切換下一輪 <ChevronRight className="w-4 h-4" />
           </button>
@@ -230,7 +253,7 @@ export function ControlPanelSection({
       </div>
 
       {/* Reveal controls */}
-      <div className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-5 space-y-5">
+      <div className="glass-card rounded-2xl p-6 space-y-5">
         <div>
           <h3 className="text-base font-medium">開票模式與揭曉控制</h3>
           <p className="text-xs text-[#A3A098] mt-0.5">

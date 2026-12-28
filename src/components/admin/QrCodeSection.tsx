@@ -34,7 +34,7 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
   };
 
   return (
-    <section className="bg-[#1E1E1C] border border-[#31312D] rounded-2xl p-6 space-y-5">
+    <section className="glass-card rounded-2xl p-6 space-y-5 animate-stage-enter">
       <div className="space-y-1">
         <h2 className="text-base font-medium">全場共用投票 QR Code</h2>
         <p className="text-xs text-[#A3A098]">

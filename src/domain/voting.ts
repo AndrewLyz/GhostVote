@@ -98,22 +98,35 @@ export function validateEventSettings(settings: EventSettings): string[] {
   return errors;
 }
 
+export function getLockingCategoryLabel(
+  round: RoundConfig,
+  selections: RoundSelections,
+  currentCategoryId: string,
+  optionId: string
+): string | null {
+  if (round.allowSameOptionAcrossCategories) {
+    return null;
+  }
+  for (const [categoryId, chosenIds] of Object.entries(selections)) {
+    if (categoryId === currentCategoryId) continue;
+    if (chosenIds.includes(optionId)) {
+      const cat = round.categories.find((c) => c.id === categoryId);
+      return cat?.label ?? '其他子題';
+    }
+  }
+  return null;
+}
+
 export function isOptionLockedByOtherCategory(
   round: RoundConfig,
   selections: RoundSelections,
   currentCategoryId: string,
   optionId: string
 ): boolean {
-  if (round.allowSameOptionAcrossCategories) {
-    return false;
-  }
-  for (const [categoryId, chosenIds] of Object.entries(selections)) {
-    if (categoryId === currentCategoryId) continue;
-    if (chosenIds.includes(optionId)) {
-      return true;
-    }
-  }
-  return false;
+  return (
+    getLockingCategoryLabel(round, selections, currentCategoryId, optionId) !==
+    null
+  );
 }
 
 export interface BallotValidationResult {
