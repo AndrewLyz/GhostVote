@@ -1,8 +1,8 @@
-# 0001 — 後台採前端密碼搭配 Firebase Email/Password 驗證以強制隔離選票隱私
+# 0001 — 後台採 Firebase Email/Password 驗證以強制隔離選票隱私
 
 Status: accepted
 
-一般投票者使用 Firebase Anonymous Auth 進行偽匿名投票，且系統要求在資料庫層級（`firestore.rules`）絕對禁止一般投票者讀取他人的 `ballots/{uid}` 或竄改 `config/settings`。由於 Firestore Security Rules 無法驗證純前端環境變數（`VITE_ADMIN_PASSWORD`），我們決定在 `/admin` 保留 `VITE_ADMIN_PASSWORD` 作為快速入口門檻，同時搭配 Firebase Email/Password 主持人帳號登入，並在 `firestore.rules` 中以非匿名之 Email/Password 身分（`sign_in_provider == 'password'`）作為主持人授權依據。
+一般投票者使用 Firebase Anonymous Auth 進行偽匿名投票，且系統要求在資料庫層級（`firestore.rules`）絕對禁止一般投票者讀取他人的 `ballots/{uid}` 或竄改 `config/settings`。由於 Firestore Security Rules 無法驗證純前端環境變數（`VITE_ADMIN_PASSWORD`），我們決定 `/admin` 直接使用 Firebase Email/Password 主持人帳號登入，並在 `firestore.rules` 中以非匿名之 Email/Password 身分（`sign_in_provider == 'password'`）作為主持人授權依據（移除多餘的前端靜態密碼層）。
 
 ## Considered Options
 

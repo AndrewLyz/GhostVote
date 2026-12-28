@@ -12,8 +12,7 @@ export function FirebaseSetupNotice() {
         </div>
         <p className="text-sm text-[#A3A098] leading-relaxed">
           請複製專案根目錄的 <code className="px-1.5 py-0.5 rounded bg-[#262623] text-[#EBE9E4]">.env.example</code> 為{' '}
-          <code className="px-1.5 py-0.5 rounded bg-[#262623] text-[#EBE9E4]">.env</code>，並填入您的 Firebase Web App 設定與{' '}
-          <code className="px-1.5 py-0.5 rounded bg-[#262623] text-[#EBE9E4]">VITE_ADMIN_PASSWORD</code> 後重新啟動開發伺服器。
+          <code className="px-1.5 py-0.5 rounded bg-[#262623] text-[#EBE9E4]">.env</code>，並填入您的 Firebase Web App 設定後重新啟動開發伺服器。
         </p>
         <p className="text-xs text-[#726F68]">
           詳細設定步驟請參閱專案根目錄的 README.md。
