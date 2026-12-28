@@ -13,7 +13,7 @@ import {
   type DocumentData,
   type FieldValue,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db, ensureAnonymousSignIn } from './firebase';
 import {
   computeAggregateIncrements,
   generateAnonymousCode,
@@ -172,8 +172,11 @@ export async function submitRoundBallot(
   selections: RoundSelections
 ): Promise<void> {
   const firestore = requireDb();
+  const activeUser = auth?.currentUser ?? (await ensureAnonymousSignIn());
+  const effectiveUid = activeUser.uid || uid;
+
   const settingsRef = doc(firestore, 'config', 'settings');
-  const ballotRef = doc(firestore, 'ballots', uid);
+  const ballotRef = doc(firestore, 'ballots', effectiveUid);
   const aggregateRef = doc(firestore, 'aggregates', roundId);
 
   await runTransaction(firestore, async (tx) => {
@@ -189,7 +192,7 @@ export async function submitRoundBallot(
 
     const settings = parseSettings(settingsSnap.data());
     const existingBallot = ballotSnap.exists()
-      ? parseBallot(uid, ballotSnap.data())
+      ? parseBallot(effectiveUid, ballotSnap.data())
       : null;
 
     const validation = validateBallotSubmission(
@@ -203,7 +206,7 @@ export async function submitRoundBallot(
     }
 
     const anonymousCode =
-      existingBallot?.anonymousCode ?? generateAnonymousCode(uid);
+      existingBallot?.anonymousCode ?? generateAnonymousCode(effectiveUid);
     const updatedRounds: Record<string, RoundSelections> = {
       ...(existingBallot?.rounds ?? {}),
       [roundId]: selections,

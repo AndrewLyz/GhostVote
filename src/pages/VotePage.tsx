@@ -14,6 +14,7 @@ import {
 import {
   ensureAnonymousSignIn,
   isFirebaseConfigured,
+  subscribeAuthState,
 } from '../services/firebase';
 import {
   subscribeAllAggregates,
@@ -65,17 +66,24 @@ export function VotePage() {
     if (!isFirebaseConfigured) return;
 
     let cancelled = false;
-    ensureAnonymousSignIn()
-      .then((user) => {
-        if (!cancelled) setUid(user.uid);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setAuthError(
-            err instanceof Error ? err.message : '匿名登入失敗，請重新整理頁面。'
-          );
-        }
-      });
+    const unsubAuth = subscribeAuthState((user) => {
+      if (cancelled) return;
+      if (user) {
+        setUid(user.uid);
+        setAuthError(null);
+      } else {
+        setUid(null);
+        ensureAnonymousSignIn().catch((err) => {
+          if (!cancelled) {
+            setAuthError(
+              err instanceof Error
+                ? err.message
+                : '匿名登入失敗，請重新整理頁面。'
+            );
+          }
+        });
+      }
+    });
 
     const unsubSettings = subscribeEventSettings(
       (data) => setSettings(data),
@@ -91,6 +99,7 @@ export function VotePage() {
 
     return () => {
       cancelled = true;
+      unsubAuth();
       unsubSettings();
       unsubAggregates();
     };
