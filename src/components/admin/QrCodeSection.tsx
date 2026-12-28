@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, Maximize2, X } from 'lucide-react';
 import { getVotingUrl } from '../../utils/url';
@@ -106,35 +107,37 @@ export function QrCodeSection({ eventTitle }: QrCodeSectionProps) {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#131312] flex flex-col items-center justify-center p-8 space-y-6 animate-stage-enter">
-          <button
-            type="button"
-            onClick={() => setModalOpen(false)}
-            className="absolute top-6 right-6 p-3 rounded-xl glass-pill hover:bg-white/[0.08]"
-            aria-label="關閉全螢幕 QR Code"
-          >
-            <X className="w-6 h-6" />
-          </button>
+      {modalOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-[#131312] flex flex-col items-center justify-center p-8 space-y-6 animate-stage-enter">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="absolute top-6 right-6 p-3 rounded-xl glass-pill hover:bg-white/[0.08]"
+              aria-label="關閉全螢幕 QR Code"
+            >
+              <X className="w-6 h-6" />
+            </button>
 
-          <h3 className="text-3xl font-medium text-center text-[#F6F5F0]">
-            {eventTitle}
-          </h3>
-          <div className="bg-[#F6F5F0] p-6 rounded-3xl w-full max-w-[380px]">
-            <QRCodeSVG
-              value={votingUrl}
-              size={340}
-              style={{ width: '100%', height: 'auto' }}
-              level="H"
-              bgColor="#F6F5F0"
-              fgColor="#131312"
-            />
-          </div>
-          <p className="text-base md:text-lg text-[#A5A29A] font-mono break-all text-center">
-            {votingUrl}
-          </p>
-        </div>
-      )}
+            <h3 className="text-3xl font-medium text-center text-[#F6F5F0]">
+              {eventTitle}
+            </h3>
+            <div className="bg-[#F6F5F0] p-6 rounded-3xl w-full max-w-[380px]">
+              <QRCodeSVG
+                value={votingUrl}
+                size={340}
+                style={{ width: '100%', height: 'auto' }}
+                level="H"
+                bgColor="#F6F5F0"
+                fgColor="#131312"
+              />
+            </div>
+            <p className="text-base md:text-lg text-[#A5A29A] font-mono break-all text-center">
+              {votingUrl}
+            </p>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

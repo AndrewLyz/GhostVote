@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface GlassModalProps {
   open: boolean;
@@ -32,7 +33,7 @@ export function GlassModal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -50,6 +51,7 @@ export function GlassModal({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
