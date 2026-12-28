@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTallyTimeline, rankOptions } from '../domain/reveal';
 import { getToneTokens } from '../domain/theme';
 import type { CategoryTone, RoundAggregate, RoundConfig } from '../domain/types';
@@ -34,23 +34,39 @@ export function TallyResultCard({
   animationKey,
   onFinished,
 }: TallyResultCardProps) {
-  const finalCounts = useMemo(
-    () => aggregate?.categories?.[categoryId] ?? {},
-    [aggregate, categoryId]
-  );
+  const rawCounts = aggregate?.categories?.[categoryId];
+  const countsSignature = useMemo(() => {
+    if (!rawCounts) return '';
+    return Object.keys(rawCounts)
+      .sort()
+      .map((k) => `${k}:${rawCounts[k]}`)
+      .join('|');
+  }, [rawCounts]);
+
+  const stableFinalCounts = useMemo<Record<string, number>>(() => {
+    if (!rawCounts) return {};
+    return { ...rawCounts };
+  }, [countsSignature]);
 
   const timeline = useMemo(
-    () => buildTallyTimeline(finalCounts, `${round.id}-${categoryId}`),
-    [finalCounts, round.id, categoryId]
+    () => buildTallyTimeline(stableFinalCounts, `${round.id}-${categoryId}`),
+    [stableFinalCounts, round.id, categoryId]
+  );
+
+  const finalMaxVotes = useMemo(
+    () => Math.max(...Object.values(stableFinalCounts), 1),
+    [stableFinalCounts]
   );
 
   const lastIndex = timeline.length - 1;
   const [frameIndex, setFrameIndex] = useState<number>(animate ? 0 : lastIndex);
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
 
   useEffect(() => {
     if (!animate || lastIndex <= 0) {
       setFrameIndex(lastIndex);
-      onFinished?.();
+      onFinishedRef.current?.();
       return;
     }
 
@@ -68,7 +84,7 @@ export function TallyResultCard({
       if (nextIdx < lastIndex) {
         rafId = window.requestAnimationFrame(tick);
       } else {
-        onFinished?.();
+        onFinishedRef.current?.();
       }
     };
 
@@ -79,7 +95,7 @@ export function TallyResultCard({
   useEffect(() => {
     if (skipSignal > 0) {
       setFrameIndex(lastIndex);
-      onFinished?.();
+      onFinishedRef.current?.();
     }
   }, [skipSignal, lastIndex]);
 
@@ -142,6 +158,7 @@ export function TallyResultCard({
           animationKey={animationKey}
           liveTally={animate}
           isFinal={isFinished}
+          scaleMax={finalMaxVotes}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
         />
@@ -152,6 +169,7 @@ export function TallyResultCard({
           animationKey={animationKey}
           liveTally={animate}
           isFinal={isFinished}
+          scaleMax={finalMaxVotes}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
         />

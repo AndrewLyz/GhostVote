@@ -8,6 +8,7 @@ interface ResultBarListProps {
   animationKey?: string;
   liveTally?: boolean;
   isFinal?: boolean;
+  scaleMax?: number;
   categoryLabel?: string;
   categoryTone?: CategoryTone;
 }
@@ -18,10 +19,11 @@ export function ResultBarList({
   animationKey = 'default',
   liveTally = false,
   isFinal = true,
+  scaleMax,
   categoryLabel = '',
   categoryTone,
 }: ResultBarListProps) {
-  const maxVotes = Math.max(...items.map((i) => i.votes), 1);
+  const maxVotes = Math.max(scaleMax ?? 0, ...items.map((i) => i.votes), 1);
   const isProjector = size === 'projector';
   const tokens = getToneTokens(categoryLabel, categoryTone);
 
