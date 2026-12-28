@@ -340,7 +340,7 @@ export function VotePage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#131312] text-[#EEEDE8]">
       {/* Liquid Glass Sticky Header */}
-      <header className="sticky top-0 z-20 glass-bar border-b px-4 py-3.5">
+      <header className="sticky top-0 z-20 glass-bar border-b px-4 pb-3.5 pt-safe">
         <div className="max-w-lg mx-auto space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">

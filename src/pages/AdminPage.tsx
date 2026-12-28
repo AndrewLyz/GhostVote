@@ -111,7 +111,7 @@ export function AdminPage() {
     <AdminAuthGate isFirebaseAdmin={isAdmin}>
       <div className="min-h-screen bg-[#131312] text-[#EEEDE8] flex flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 glass-bar border-b px-4 sm:px-6 py-4">
+        <header className="sticky top-0 z-20 glass-bar border-b px-4 sm:px-6 pb-4 pt-safe">
           <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="min-w-0">

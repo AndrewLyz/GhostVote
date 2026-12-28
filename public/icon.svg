@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#131312"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#1C1C1A" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="4"/>
+  <!-- Minimalist 3-bar ballot/chart mark -->
+  <rect x="132" y="268" width="64" height="120" rx="16" fill="#57554F"/>
+  <rect x="224" y="128" width="64" height="260" rx="16" fill="#74A07D"/>
+  <rect x="316" y="198" width="64" height="190" rx="16" fill="#D4A459"/>
+  <!-- Clean baseline -->
+  <rect x="108" y="388" width="296" height="8" rx="4" fill="#EEEDE8" fill-opacity="0.22"/>
+</svg>

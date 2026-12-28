@@ -68,6 +68,10 @@
   padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
 }
 
+.pt-safe {
+  padding-top: max(0.875rem, env(safe-area-inset-top));
+}
+
 @keyframes barGrow {
   from {
     transform: scaleX(0);

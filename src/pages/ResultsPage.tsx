@@ -258,7 +258,7 @@ export function ResultsPage() {
 
   return (
     <div
-      className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 py-4 pb-safe md:px-10 md:py-5 ${
+      className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 pt-safe pb-safe md:px-10 md:py-5 ${
         lockViewportHeight
           ? 'min-h-dvh lg:h-dvh lg:overflow-hidden'
           : 'min-h-dvh'
