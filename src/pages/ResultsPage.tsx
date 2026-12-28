@@ -403,7 +403,7 @@ export function ResultsPage() {
           >
             {/* Post-Reveal Round Switcher Bar */}
             {showRoundReviewBar && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <span className="text-[11px] text-[#74716A] shrink-0 mr-1">
                   檢視切換：
                 </span>
@@ -539,7 +539,7 @@ export function ResultsPage() {
                   {/* Compact Top Frosted Reveal Progress Rail */}
                   {allGroups.length > 1 && (
                     <div className="flex items-center justify-between gap-3 shrink-0">
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {allGroups.map((group) => {
                           const isRevealed =
                             group.groupIndex <= visibleGroups.length;
