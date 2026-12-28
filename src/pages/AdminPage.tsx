@@ -18,6 +18,7 @@ import {
 import {
   resetAllVotes,
   saveEventSettings,
+  seedSimulatedVotes,
   subscribeAllAggregates,
   subscribeAllBallots,
   subscribeEventSettings,
@@ -247,6 +248,9 @@ export function AdminPage() {
                   <ResetSection
                     totalBallots={ballots.length}
                     onReset={resetAllVotes}
+                    onSeedVotes={(count) =>
+                      seedSimulatedVotes(effectiveSettings, count)
+                    }
                   />
                 </div>
               )}

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  FlaskConical,
   Loader2,
   RotateCcw,
 } from 'lucide-react';
@@ -11,15 +12,21 @@ import { GlassModal } from '../GlassModal';
 interface ResetSectionProps {
   totalBallots: number;
   onReset: () => Promise<void>;
+  onSeedVotes?: (count: number) => Promise<number>;
 }
 
-export function ResetSection({ totalBallots, onReset }: ResetSectionProps) {
+export function ResetSection({
+  totalBallots,
+  onReset,
+  onSeedVotes,
+}: ResetSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
+  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [doneNotice, setDoneNotice] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleReset = async () => {
     if (confirmText.trim().toUpperCase() !== 'RESET' || resetting) return;
@@ -29,11 +36,28 @@ export function ResetSection({ totalBallots, onReset }: ResetSectionProps) {
       await onReset();
       setConfirmOpen(false);
       setConfirmText('');
-      setDoneNotice(true);
+      setNotice('已完成重置！所有票數已清空並回到第 1 輪。');
     } catch (err) {
       setError(err instanceof Error ? err.message : '重置失敗，請稍後再試。');
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleSeed = async (count: number) => {
+    if (!onSeedVotes || seeding || resetting) return;
+    setSeeding(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const added = await onSeedVotes(count);
+      setNotice(`已成功寫入 ${added} 位隨機匿名投票者的各輪模擬票數！`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : '產生模擬票數失敗，請稍後再試。'
+      );
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -47,7 +71,7 @@ export function ResetSection({ totalBallots, onReset }: ResetSectionProps) {
         <div className="flex items-center gap-2.5">
           <AlertTriangle className="w-4 h-4 text-[#D67A6A] shrink-0" />
           <span className="text-sm font-medium text-[#E59789]">
-            危險操作區：重置所有票數
+            測試與危險操作區：產生模擬票數 ／ 重置票數
           </span>
         </div>
         <span className="text-xs text-[#74716A] flex items-center gap-1">
@@ -61,33 +85,61 @@ export function ResetSection({ totalBallots, onReset }: ResetSectionProps) {
       </button>
 
       {expanded && (
-        <div className="px-5 pb-5 pt-2 border-t border-white/[0.06] space-y-4">
-          <p className="text-xs text-[#A5A29A] leading-relaxed">
-            將清空所有已送出的{' '}
-            <code className="text-[#EEEDE8]">ballots</code>（目前{' '}
-            <span className="font-mono tabular-nums">{totalBallots}</span> 筆）與{' '}
-            <code className="text-[#EEEDE8]">aggregates</code>
-            ，並將活動回到第 1 輪「投票進行中」階段。已設定好的輪次、子題與候選項名單將完整保留。
-          </p>
+        <div className="px-5 pb-5 pt-3 border-t border-white/[0.06] space-y-5">
+          {notice && <p className="text-xs text-[#92BD9A]">{notice}</p>}
+          {error && <p className="text-xs text-[#E59789]">{error}</p>}
 
-          {doneNotice && (
-            <p className="text-xs text-[#92BD9A]">
-              已完成重置！票數已清空並回到第 1 輪。
-            </p>
+          {/* Simulated test data generator */}
+          {onSeedVotes && (
+            <div className="space-y-2.5 pb-4 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#E3B873]">
+                <FlaskConical className="w-3.5 h-3.5" />
+                一鍵產生隨機模擬投票（彩排／壓力測試用）
+              </div>
+              <p className="text-xs text-[#A5A29A] leading-relaxed">
+                依目前各輪次的票數與互斥規則，自動寫入隨機匿名投票紀錄至 Firestore，方便直接彩排直條圖唱票、交叉分析與 CSV 匯出；測完後按下方「重置所有票數」即可清空。
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[10, 20, 30].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    disabled={seeding || resetting}
+                    onClick={() => handleSeed(count)}
+                    className="px-3.5 py-2 rounded-xl bg-[#D4A459]/15 hover:bg-[#D4A459]/25 border border-[#D4A459]/40 text-[#E3B873] text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                  >
+                    {seeding && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    ＋ 產生 {count} 位模擬投票者
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setDoneNotice(false);
-              setConfirmText('');
-              setError(null);
-              setConfirmOpen(true);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-[#D67A6A]/15 hover:bg-[#D67A6A]/25 border border-[#D67A6A]/40 text-[#E59789] text-xs font-semibold flex items-center gap-2 transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" /> 重置所有票數與進度
-          </button>
+          {/* Danger reset */}
+          <div className="space-y-3">
+            <p className="text-xs text-[#A5A29A] leading-relaxed">
+              將清空所有已送出的{' '}
+              <code className="text-[#EEEDE8]">ballots</code>（目前{' '}
+              <span className="font-mono tabular-nums">{totalBallots}</span> 筆）與{' '}
+              <code className="text-[#EEEDE8]">aggregates</code>
+              ，並將活動回到第 1 輪「投票進行中」階段。已設定好的輪次、子題與候選項名單將完整保留。
+            </p>
+
+            <button
+              type="button"
+              disabled={seeding || resetting}
+              onClick={() => {
+                setNotice(null);
+                setConfirmText('');
+                setError(null);
+                setConfirmOpen(true);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-[#D67A6A]/15 hover:bg-[#D67A6A]/25 border border-[#D67A6A]/40 text-[#E59789] text-xs font-semibold flex items-center gap-2 transition-colors disabled:opacity-40"
+            >
+              <RotateCcw className="w-4 h-4" /> 重置所有票數與進度
+            </button>
+          </div>
         </div>
       )}
 

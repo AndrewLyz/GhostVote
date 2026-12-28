@@ -85,6 +85,15 @@ export function VerticalBarChart({
 
   const colCount = Math.max(barItems.length, 1);
   const isDense = colCount >= 9;
+  const gridGapClass = isDense
+    ? 'gap-x-1.5 sm:gap-x-2.5 md:gap-x-3.5'
+    : 'gap-x-2 sm:gap-x-4 md:gap-x-6';
+  const gridStyle = {
+    gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+  };
+  const barTrackMinHeightClass = isProjector
+    ? 'min-h-[210px] md:min-h-[260px]'
+    : 'min-h-[160px] md:min-h-[200px]';
 
   return (
     <div className="glass-card rounded-2xl p-4 md:p-6 flex-1 min-h-0 flex flex-col gap-3">
@@ -98,38 +107,20 @@ export function VerticalBarChart({
         </div>
       )}
 
-      {/* Adaptive-width, adaptive-height, baseline-locked vertical bar grid */}
-      <div
-        className={`flex-1 min-h-0 grid items-stretch ${
-          isDense
-            ? 'gap-1.5 sm:gap-2.5 md:gap-3.5'
-            : 'gap-2 sm:gap-4 md:gap-6'
-        }`}
-        style={{
-          gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
-        }}
-      >
-        {barItems.map((item, idx) => {
-          const isLeader = item.rank === 1 && item.votes > 0;
-          const highlightWinner = isLeader && isFinal;
-          const heightPercent =
-            item.votes > 0 ? Math.max((item.votes / maxVotes) * 100, 3) : 0;
-          const nameSizeClass = getCandidateNameClass(
-            item.name,
-            colCount,
-            isProjector
-          );
+      {/* 3-Band Aligned Layout: Vote Header / Tall Bar Tracks (flex-1) / Auto-fit Baseline Labels */}
+      <div className="flex-1 min-h-0 flex flex-col">
+        {/* Band 1: Compact Vote Stats */}
+        <div className={`grid shrink-0 pb-1.5 ${gridGapClass}`} style={gridStyle}>
+          {barItems.map((item) => {
+            const isLeader = item.rank === 1 && item.votes > 0;
+            const highlightWinner = isLeader && isFinal;
 
-          return (
-            <div
-              key={
-                liveTally ? item.optionId : `${animationKey}-${item.optionId}`
-              }
-              className="h-full flex flex-col items-center min-w-0"
-            >
-              {/* Compact vote header — fixed height so bars align & maximize vertical length */}
-              <div className="h-[52px] md:h-[64px] shrink-0 flex flex-col items-center justify-end pb-1.5 text-center tabular-nums">
-                <div className="flex items-center justify-center gap-1">
+            return (
+              <div
+                key={`stat-${item.optionId}`}
+                className="flex flex-col items-center justify-end text-center tabular-nums min-w-0"
+              >
+                <div className="h-[22px] flex items-center justify-center">
                   {highlightWinner ? (
                     <span
                       className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] md:text-xs font-semibold ${tokens.badgeBg}`}
@@ -168,43 +159,86 @@ export function VerticalBarChart({
                   </span>
                   <span
                     className={`font-mono text-[#A5A29A] ${
-                      isDense ? 'hidden sm:inline text-[10px] md:text-xs' : 'text-[10px] md:text-xs'
+                      isDense
+                        ? 'hidden sm:inline text-[10px] md:text-xs'
+                        : 'text-[10px] md:text-xs'
                     }`}
                   >
                     {item.percentage.toFixed(0)}%
                   </span>
                 </div>
               </div>
+            );
+          })}
+        </div>
 
-              {/* Tall adaptive vertical bar track — fills all remaining vertical space without overflowing */}
+        {/* Band 2: Tall Adaptive Bar Tracks — identical baseline across all columns */}
+        <div
+          className={`flex-1 ${barTrackMinHeightClass} grid items-stretch ${gridGapClass}`}
+          style={gridStyle}
+        >
+          {barItems.map((item, idx) => {
+            const isLeader = item.rank === 1 && item.votes > 0;
+            const highlightWinner = isLeader && isFinal;
+            const heightPercent =
+              item.votes > 0 ? Math.max((item.votes / maxVotes) * 100, 3) : 0;
+
+            return (
               <div
-                className={`flex-1 min-h-[64px] w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
-                  highlightWinner
-                    ? `bg-black/40 ${tokens.borderActive}`
-                    : 'bg-black/35 border-white/[0.06]'
-                }`}
+                key={
+                  liveTally ? item.optionId : `${animationKey}-${item.optionId}`
+                }
+                className="h-full flex justify-center min-w-0"
               >
                 <div
-                  className={`w-full rounded-t-lg ${
-                    liveTally
-                      ? 'transition-[height] duration-200 ease-out'
-                      : 'animate-bar-grow-y'
-                  } ${
+                  className={`h-full w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-300 ${
                     highlightWinner
-                      ? tokens.barFill
-                      : isLeader && liveTally
-                        ? 'bg-[#D4A459]'
-                        : 'bg-white/[0.26]'
+                      ? `bg-black/40 ${tokens.borderActive}`
+                      : 'bg-black/35 border-white/[0.06]'
                   }`}
-                  style={{
-                    height: `${heightPercent}%`,
-                    ...(liveTally ? {} : { animationDelay: `${idx * 65}ms` }),
-                  }}
-                />
+                >
+                  <div
+                    className={`w-full rounded-t-lg ${
+                      liveTally
+                        ? 'transition-[height] duration-200 ease-out'
+                        : 'animate-bar-grow-y'
+                    } ${
+                      highlightWinner
+                        ? tokens.barFill
+                        : isLeader && liveTally
+                          ? 'bg-[#D4A459]'
+                          : 'bg-white/[0.26]'
+                    }`}
+                    style={{
+                      height: `${heightPercent}%`,
+                      ...(liveTally ? {} : { animationDelay: `${idx * 65}ms` }),
+                    }}
+                  />
+                </div>
               </div>
+            );
+          })}
+        </div>
 
-              {/* Fixed-height candidate label — generous height so 2 lines never clip & baselines stay locked */}
-              <div className="h-[54px] md:h-[68px] shrink-0 w-full pt-2 border-t border-white/[0.09] flex items-start justify-center text-center">
+        {/* Band 3: Auto-fit Candidate Names — hugs 1 or 2 lines tightly with zero wasted space */}
+        <div
+          className={`grid shrink-0 pt-2 border-t border-white/[0.09] ${gridGapClass}`}
+          style={gridStyle}
+        >
+          {barItems.map((item) => {
+            const isLeader = item.rank === 1 && item.votes > 0;
+            const highlightWinner = isLeader && isFinal;
+            const nameSizeClass = getCandidateNameClass(
+              item.name,
+              colCount,
+              isProjector
+            );
+
+            return (
+              <div
+                key={`label-${item.optionId}`}
+                className="flex items-start justify-center text-center min-w-0"
+              >
                 <p
                   title={item.name}
                   className={`font-medium leading-[1.25] break-words line-clamp-2 w-full px-0.5 ${nameSizeClass} ${
@@ -214,14 +248,14 @@ export function VerticalBarChart({
                   {item.name}
                 </p>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* Compact All-Candidates Live Pill Wall when > 12 candidates */}
       {wallItems.length > 0 && (
-        <div className="pt-3 border-t border-white/[0.08] shrink-0 space-y-2">
+        <div className="pt-2.5 border-t border-white/[0.08] shrink-0">
           <div className="flex flex-wrap gap-1.5">
             {wallItems.map((item) => (
               <div

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeAggregateIncrements,
   generateAnonymousCode,
+  generateSimulatedVotes,
   isOptionLockedByOtherCategory,
   validateBallotSubmission,
   validateEventSettings,
@@ -266,5 +267,30 @@ describe('computeAggregateIncrements', () => {
       best: { optA: 2, optB: 1 },
       worst: { optC: 1 },
     });
+  });
+});
+
+describe('generateSimulatedVotes', () => {
+  it('produces valid ballots respecting cross-category exclusivity and matching aggregate totals', () => {
+    const settings = makeSettings();
+    const { ballots, roundIncrements } = generateSimulatedVotes(settings, 15);
+
+    expect(ballots).toHaveLength(15);
+    expect(roundIncrements['round-1'].voterCount).toBe(15);
+
+    for (const b of ballots) {
+      const check = validateBallotSubmission(
+        settings,
+        'round-1',
+        null,
+        b.rounds['round-1']
+      );
+      expect(check.valid).toBe(true);
+    }
+
+    const totalBest = Object.values(
+      roundIncrements['round-1'].categories.best
+    ).reduce((sum, n) => sum + n, 0);
+    expect(totalBest).toBe(15);
   });
 });

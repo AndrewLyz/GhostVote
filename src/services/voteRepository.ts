@@ -17,6 +17,7 @@ import { auth, db, ensureAnonymousSignIn } from './firebase';
 import {
   computeAggregateIncrements,
   generateAnonymousCode,
+  generateSimulatedVotes,
   validateBallotSubmission,
 } from '../domain/voting';
 import type {
@@ -298,4 +299,58 @@ export async function resetAllVotes(): Promise<void> {
     currentRoundIndex: 0,
     revealedStep: 0,
   });
+}
+
+export async function seedSimulatedVotes(
+  settings: EventSettings,
+  voterCount: number
+): Promise<number> {
+  const firestore = requireDb();
+  const { ballots, roundIncrements } = generateSimulatedVotes(
+    settings,
+    voterCount
+  );
+
+  // Write simulated ballots in chunks
+  const chunkSize = 350;
+  for (let i = 0; i < ballots.length; i += chunkSize) {
+    const batch = writeBatch(firestore);
+    ballots.slice(i, i + chunkSize).forEach((b) => {
+      batch.set(doc(firestore, 'ballots', b.uid), {
+        anonymousCode: b.anonymousCode,
+        rounds: b.rounds,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  }
+
+  // Atomically increment each round's aggregate document
+  for (const [roundId, inc] of Object.entries(roundIncrements)) {
+    if (inc.voterCount === 0) continue;
+    const aggRef = doc(firestore, 'aggregates', roundId);
+    await runTransaction(firestore, async (tx) => {
+      const snap = await tx.get(aggRef);
+      if (snap.exists()) {
+        const updatePayload: Record<string, FieldValue> = {
+          voterCount: increment(inc.voterCount),
+          updatedAt: serverTimestamp(),
+        };
+        for (const [catId, optMap] of Object.entries(inc.categories)) {
+          for (const [optId, delta] of Object.entries(optMap)) {
+            updatePayload[`categories.${catId}.${optId}`] = increment(delta);
+          }
+        }
+        tx.update(aggRef, updatePayload);
+      } else {
+        tx.set(aggRef, {
+          voterCount: inc.voterCount,
+          categories: inc.categories,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  return ballots.length;
 }
