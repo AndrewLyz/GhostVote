@@ -96,8 +96,8 @@ export function VerticalBarChart({
     gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
   };
   const barTrackMinHeightClass = isProjector
-    ? 'min-h-[210px] md:min-h-[260px]'
-    : 'min-h-[160px] md:min-h-[200px]';
+    ? 'min-h-[180px] sm:min-h-[220px] md:min-h-[260px]'
+    : 'min-h-[150px] sm:min-h-[180px] md:min-h-[200px]';
 
   return (
     <div className="glass-card rounded-2xl p-4 md:p-6 flex-1 min-h-0 flex flex-col gap-3">
@@ -172,11 +172,7 @@ export function VerticalBarChart({
                     {item.votes}
                   </span>
                   <span
-                    className={`font-mono text-[#A5A29A] ${
-                      isDense
-                        ? 'hidden sm:inline text-[10px] md:text-xs'
-                        : 'text-[10px] md:text-xs'
-                    }`}
+                    className="hidden sm:inline font-mono text-[#A5A29A] text-[10px] md:text-xs"
                   >
                     {item.percentage.toFixed(0)}%
                   </span>

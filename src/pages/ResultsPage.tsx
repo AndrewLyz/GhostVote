@@ -158,12 +158,37 @@ export function ResultsPage() {
 
   const votingUrl = useMemo(() => getVotingUrl(), []);
 
+  const canFullscreen = useMemo(() => {
+    if (typeof document === 'undefined') return false;
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    return Boolean(
+      document.fullscreenEnabled ||
+        (typeof docEl.webkitRequestFullscreen === 'function' &&
+          !/iPhone|iPod/i.test(navigator.userAgent))
+    );
+  }, []);
+
   const toggleFullscreen = async () => {
     try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
+      const doc = document as Document & {
+        webkitExitFullscreen?: () => Promise<void> | void;
+        webkitFullscreenElement?: Element | null;
+      };
+      const docEl = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          await docEl.webkitRequestFullscreen();
+        }
+      } else if (document.exitFullscreen) {
         await document.exitFullscreen();
+      } else if (doc.webkitExitFullscreen) {
+        await doc.webkitExitFullscreen();
       }
     } catch {
       // Ignore fullscreen rejection in restricted browsers
@@ -226,12 +251,6 @@ export function ResultsPage() {
 
   const showRoundReviewBar = isAllRevealed && settings.rounds.length > 1;
 
-  const hasMultipleCharts = reviewRound
-    ? reviewRound.categories.length > 1
-    : isSingleShot
-      ? (allGroups[0]?.steps.length ?? 0) > 1
-      : (activeGroup?.steps.length ?? 0) > 1;
-
   const lockViewportHeight =
     settings.phase === 'revealed' &&
     countdown === null &&
@@ -239,11 +258,9 @@ export function ResultsPage() {
 
   return (
     <div
-      className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 py-4 md:px-10 md:py-5 ${
+      className={`flex flex-col bg-[#131312] text-[#EEEDE8] px-4 py-4 pb-safe md:px-10 md:py-5 ${
         lockViewportHeight
-          ? hasMultipleCharts
-            ? 'min-h-dvh lg:h-dvh lg:overflow-hidden'
-            : 'h-dvh overflow-hidden'
+          ? 'min-h-dvh lg:h-dvh lg:overflow-hidden'
           : 'min-h-dvh'
       }`}
     >
@@ -273,23 +290,25 @@ export function ResultsPage() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className={`px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs md:text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-all ${
-              isFullscreen ? 'opacity-35 hover:opacity-100' : ''
-            }`}
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize className="w-4 h-4" /> 離開全螢幕
-              </>
-            ) : (
-              <>
-                <Maximize className="w-4 h-4" /> 全螢幕投影
-              </>
-            )}
-          </button>
+          {canFullscreen && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className={`px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs md:text-sm text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-all ${
+                isFullscreen ? 'opacity-35 hover:opacity-100' : ''
+              }`}
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize className="w-4 h-4" /> 離開全螢幕
+                </>
+              ) : (
+                <>
+                  <Maximize className="w-4 h-4" /> 全螢幕投影
+                </>
+              )}
+            </button>
+          )}
         </div>
       </header>
 
