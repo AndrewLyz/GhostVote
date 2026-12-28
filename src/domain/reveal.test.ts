@@ -152,6 +152,22 @@ describe('buildTallyTimeline', () => {
       { atMs: 0, openedVotes: 0, totalVotes: 0, counts: {} },
     ]);
   });
+
+  it('supports pure random election-style mode with uniform pacing and exact final counts', () => {
+    const counts = { optA: 8, optB: 6, optC: 4 };
+    const timeline = buildTallyTimeline(counts, 'election-seed-1', 'random');
+    expect(timeline).toHaveLength(19);
+    const last = timeline[timeline.length - 1];
+    expect(last.counts).toEqual(counts);
+    expect(last.openedVotes).toBe(18);
+    expect(last.atMs).toBeGreaterThanOrEqual(4500);
+    expect(last.atMs).toBeLessThanOrEqual(7600);
+
+    // Uniform pacing: early gap and final gap are approximately equal
+    const earlyGap = timeline[2].atMs - timeline[1].atMs;
+    const finalGap = last.atMs - timeline[timeline.length - 2].atMs;
+    expect(Math.abs(finalGap - earlyGap)).toBeLessThanOrEqual(2);
+  });
 });
 
 describe('combined across-rounds reveal & fixed-order ranking', () => {

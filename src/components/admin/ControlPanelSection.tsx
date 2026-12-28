@@ -8,6 +8,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Timer,
   Users,
@@ -347,7 +348,7 @@ export function ControlPanelSection({
           <p className="text-xs font-medium text-[#A3A098]">
             2. 開票演出效果（揭曉時怎麼演？）
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
               disabled={busy}
@@ -360,10 +361,29 @@ export function ControlPanelSection({
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 <Flame className="w-3.5 h-3.5 text-[#E59789]" />
-                逐張唱票開票（刺激推薦）
+                懸念劇本唱票
               </div>
               <p className="text-[11px] opacity-75 leading-snug">
-                從 0 票起逐張開票，長條圖與排名即時超車跳動，最後 3 票放慢拉滿懸念
+                黑馬先領跑 → 中段拉鋸超車 → 最後 4 票放慢逆轉定格
+              </p>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleRevealStyleChange('election')}
+              className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                revealStyle === 'election'
+                  ? 'bg-white/[0.07] border-[#D4A459] text-[#F6F5F0]'
+                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Shuffle className="w-3.5 h-3.5 text-[#E3B873]" />
+                模擬選舉・完全隨機
+              </div>
+              <p className="text-[11px] opacity-75 leading-snug">
+                100% 純隨機均勻洗牌，穩定節奏一票一票真實開出
               </p>
             </button>
 

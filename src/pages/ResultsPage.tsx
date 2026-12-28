@@ -21,6 +21,7 @@ import {
   buildRevealGroups,
   getVisibleRevealGroups,
   isSingleShotRevealScope,
+  isTallyRevealStyle,
   resolveRevealScope,
   resolveStepData,
 } from '../domain/reveal';
@@ -104,12 +105,12 @@ export function ResultsPage() {
     }
 
     if (isSingleShotRevealScope(scope)) {
-      if (prevPhase !== 'revealed' && style === 'tally') {
+      if (prevPhase !== 'revealed' && isTallyRevealStyle(style)) {
         completedCardsRef.current = new Set();
         setAnimateGroupIndex(1);
         setTallyRunning(true);
         setSkipSignal(0);
-      } else if (style !== 'tally') {
+      } else if (!isTallyRevealStyle(style)) {
         setAnimateGroupIndex(null);
         setTallyRunning(false);
       }
@@ -127,7 +128,7 @@ export function ResultsPage() {
     setFocusedGroupIndex(nextStep);
 
     if (nextStep > prevStep) {
-      if (style === 'tally') {
+      if (isTallyRevealStyle(style)) {
         completedCardsRef.current = new Set();
         setCountdown(null);
         setAnimateGroupIndex(nextStep);
@@ -646,6 +647,11 @@ export function ResultsPage() {
                               roundTitle={activeGroup.subtitle}
                               aggregate={resolved.aggregate}
                               animate={shouldAnimate}
+                              tallyMode={
+                                settings.revealStyle === 'election'
+                                  ? 'random'
+                                  : 'suspense'
+                              }
                               skipSignal={skipSignal}
                               size={
                                 activeGroup.steps.length > 1
@@ -709,6 +715,11 @@ export function ResultsPage() {
                           roundTitle={step.roundTitle}
                           aggregate={resolved.aggregate}
                           animate={animateGroupIndex === 1}
+                          tallyMode={
+                            settings.revealStyle === 'election'
+                              ? 'random'
+                              : 'suspense'
+                          }
                           skipSignal={skipSignal}
                           size={
                             (allGroups[0]?.steps.length ?? 0) > 1

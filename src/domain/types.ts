@@ -9,7 +9,9 @@ export type RevealScope =
   | 'round'
   | 'all';
 
-export type RevealStyle = 'countdown' | 'tally';
+export type RevealStyle = 'countdown' | 'tally' | 'election';
+
+export type TallyMode = 'suspense' | 'random';
 
 export interface OptionItem {
   id: string;

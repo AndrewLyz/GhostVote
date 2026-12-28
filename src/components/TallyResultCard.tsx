@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTallyTimeline, rankOptions } from '../domain/reveal';
 import { getToneTokens } from '../domain/theme';
-import type { CategoryTone, RoundAggregate, RoundConfig } from '../domain/types';
+import type {
+  CategoryTone,
+  RoundAggregate,
+  RoundConfig,
+  TallyMode,
+} from '../domain/types';
 import { ResultBarList } from './ResultBarList';
 import { VerticalBarChart } from './VerticalBarChart';
 
@@ -13,6 +18,7 @@ interface TallyResultCardProps {
   roundTitle?: string;
   aggregate: RoundAggregate | undefined;
   animate: boolean;
+  tallyMode?: TallyMode;
   skipSignal: number;
   size?: 'compact' | 'projector';
   chartVariant?: 'vertical' | 'horizontal';
@@ -28,6 +34,7 @@ export function TallyResultCard({
   roundTitle,
   aggregate,
   animate,
+  tallyMode = 'suspense',
   skipSignal,
   size = 'projector',
   chartVariant = 'vertical',
@@ -48,10 +55,15 @@ export function TallyResultCard({
     return { ...rawCounts };
   }, [countsSignature]);
 
-  const timeline = useMemo(
-    () => buildTallyTimeline(stableFinalCounts, `${round.id}-${categoryId}`),
-    [stableFinalCounts, round.id, categoryId]
-  );
+  const randomNonceRef = useRef<string>(Math.random().toString(36).slice(2, 10));
+
+  const timeline = useMemo(() => {
+    const seed =
+      tallyMode === 'random'
+        ? `${round.id}-${categoryId}-${animationKey}-${randomNonceRef.current}`
+        : `${round.id}-${categoryId}`;
+    return buildTallyTimeline(stableFinalCounts, seed, tallyMode);
+  }, [stableFinalCounts, round.id, categoryId, tallyMode, animationKey]);
 
   const finalMaxVotes = useMemo(
     () => Math.max(...Object.values(stableFinalCounts), 1),

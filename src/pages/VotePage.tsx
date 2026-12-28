@@ -32,6 +32,7 @@ import {
 import {
   getVisibleRevealGroups,
   isSingleShotRevealScope,
+  isTallyRevealStyle,
   rankOptions,
   resolveRevealScope,
   resolveStepData,
@@ -145,7 +146,7 @@ export function VotePage() {
 
     if (
       settings.phase === 'revealed' &&
-      style === 'tally' &&
+      isTallyRevealStyle(style) &&
       prevKey !== '' &&
       prevKey !== key &&
       (isSingleShotRevealScope(scope) || settings.revealedStep > 0)

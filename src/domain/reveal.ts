@@ -5,9 +5,11 @@ import type {
   RevealGroup,
   RevealScope,
   RevealStepItem,
+  RevealStyle,
   RoundAggregate,
   RoundConfig,
   TallyFrame,
+  TallyMode,
 } from './types';
 
 export function flattenRevealSteps(rounds: RoundConfig[]): RevealStepItem[] {
@@ -41,6 +43,10 @@ export function resolveRevealScope(settings: EventSettings): RevealScope {
 
 export function isSingleShotRevealScope(scope: RevealScope): boolean {
   return scope === 'all' || scope === 'combined-all';
+}
+
+export function isTallyRevealStyle(style: RevealStyle | undefined): boolean {
+  return style === 'tally' || style === 'election';
 }
 
 function buildCombinedSteps(
@@ -334,7 +340,8 @@ function createSeededRandom(seed: string): () => number {
  */
 export function buildTallyTimeline(
   finalCounts: Record<string, number>,
-  seed: string
+  seed: string,
+  mode: TallyMode = 'suspense'
 ): TallyFrame[] {
   const entries = Object.entries(finalCounts)
     .map(([optionId, count]) => ({
@@ -362,6 +369,35 @@ export function buildTallyTimeline(
   };
 
   let tickets: string[];
+
+  if (mode === 'random') {
+    const flat: string[] = [];
+    for (const entry of entries) {
+      for (let i = 0; i < entry.count; i += 1) {
+        flat.push(entry.optionId);
+      }
+    }
+    tickets = shuffle(flat);
+
+    const targetDurationMs = Math.min(7600, Math.max(4500, totalVotes * 260));
+    const stepMs = targetDurationMs / totalVotes;
+    const frames: TallyFrame[] = [
+      { atMs: 0, openedVotes: 0, totalVotes, counts: {} },
+    ];
+    const running: Record<string, number> = {};
+    for (let i = 0; i < totalVotes; i += 1) {
+      const optionId = tickets[i];
+      running[optionId] = (running[optionId] ?? 0) + 1;
+      frames.push({
+        atMs: Math.round((i + 1) * stepMs),
+        openedVotes: i + 1,
+        totalVotes,
+        counts: { ...running },
+        lastOptionId: optionId,
+      });
+    }
+    return frames;
+  }
 
   if (entries.length === 1) {
     tickets = Array.from({ length: totalVotes }, () => entries[0].optionId);
