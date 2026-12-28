@@ -25,6 +25,7 @@ import {
   updateEventControl,
 } from '../services/voteRepository';
 import { createDefaultEventSettings } from '../domain/defaults';
+import { getAppRouteUrl } from '../utils/url';
 import type { Ballot, EventSettings, RoundAggregate } from '../domain/types';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
 import { GlassModal } from '../components/GlassModal';
@@ -142,17 +143,17 @@ export function AdminPage() {
 
             <div className="flex items-center gap-2">
               <a
-                href="#/"
+                href={getAppRouteUrl('/')}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
               >
                 投票頁 <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <a
-                href="#/results"
+                href={getAppRouteUrl('/results')}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
               >
                 投影看板 <ExternalLink className="w-3.5 h-3.5" />

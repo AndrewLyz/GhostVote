@@ -19,6 +19,7 @@ import {
   resolveRevealScope,
 } from '../../domain/reveal';
 import { GlassModal } from '../GlassModal';
+import { getAppRouteUrl } from '../../utils/url';
 import type {
   EventSettings,
   Phase,
@@ -123,9 +124,9 @@ export function ControlPanelSection({
             </p>
           </div>
           <a
-            href="#/results"
+            href={getAppRouteUrl('/results')}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition-colors"
           >
             開啟投影看板 <ExternalLink className="w-3.5 h-3.5" />
