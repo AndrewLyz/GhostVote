@@ -70,6 +70,7 @@ export function buildNewEventSettings(
 
   return {
     eventTitle: title,
+    ...(cloneFrom.theme ? { theme: cloneFrom.theme } : {}),
     phase: 'voting',
     currentRoundIndex: 0,
     revealMode: cloneFrom.revealMode,

@@ -38,11 +38,11 @@ export function ResultBarList({
         return (
           <div
             key={liveTally ? item.optionId : `${animationKey}-${item.optionId}`}
-            className={`rounded-xl border transition-all duration-300 ${
+            className={`rounded-xl border-[length:var(--border-width)] transition-all duration-300 ${
               highlightWinner
-                ? tokens.winnerCard
+                ? `${tokens.winnerCard} shadow-[var(--shadow-control)]`
                 : isLeader && liveTally
-                  ? 'bg-[#25221C]/80 border-[#D4A459]/45'
+                  ? 'bg-[var(--tone-amber-winner-bg)] border-[var(--tone-amber-border-strong)] shadow-[var(--shadow-control)]'
                   : 'glass-card'
             } ${isProjector ? 'p-5' : 'p-3.5'}`}
           >
@@ -53,19 +53,23 @@ export function ResultBarList({
                     isProjector ? 'text-2xl' : 'text-xs'
                   } ${
                     highlightWinner
-                      ? `${tokens.text} font-semibold`
+                      ? `${tokens.text} font-bold`
                       : isLeader && liveTally
-                        ? 'text-[#E3B873] font-semibold'
-                        : 'text-[#74716A]'
+                        ? 'text-[var(--tone-amber-text)] font-bold'
+                        : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {highlightWinner && <Crown className="w-3.5 h-3.5" />}#
                   {item.rank}
                 </span>
                 <span
-                  className={`truncate font-medium ${
+                  className={`truncate font-semibold ${
                     isProjector ? 'text-2xl md:text-3xl' : 'text-[15px]'
-                  } ${isLeader ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'}`}
+                  } ${
+                    isLeader
+                      ? 'text-[var(--text-strong)]'
+                      : 'text-[var(--text-primary)]'
+                  }`}
                 >
                   {item.name}
                 </span>
@@ -73,21 +77,23 @@ export function ResultBarList({
 
               <div className="flex items-baseline gap-2 shrink-0 font-mono tabular-nums">
                 <span
-                  className={`font-semibold transition-colors ${
+                  className={`font-bold transition-colors ${
                     isProjector ? 'text-2xl md:text-3xl' : 'text-sm'
                   } ${
                     highlightWinner
                       ? tokens.text
                       : isLeader && liveTally
-                        ? 'text-[#E3B873]'
-                        : 'text-[#EEEDE8]'
+                        ? 'text-[var(--tone-amber-text)]'
+                        : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {item.votes} 票
                 </span>
                 <span
-                  className={`text-[#A5A29A] ${
-                    isProjector ? 'text-lg w-20 text-right' : 'text-xs w-12 text-right'
+                  className={`text-[var(--text-secondary)] ${
+                    isProjector
+                      ? 'text-lg w-20 text-right'
+                      : 'text-xs w-12 text-right'
                   }`}
                 >
                   {item.percentage.toFixed(1)}%
@@ -96,8 +102,8 @@ export function ResultBarList({
             </div>
 
             <div
-              className={`w-full bg-black/35 rounded-full overflow-hidden ${
-                isProjector ? 'h-3.5' : 'h-2'
+              className={`w-full bg-[var(--bar-track-bg)] border border-[var(--bar-track-border)] rounded-full overflow-hidden ${
+                isProjector ? 'h-3.5' : 'h-2.5'
               }`}
             >
               <div
@@ -109,8 +115,8 @@ export function ResultBarList({
                   highlightWinner
                     ? tokens.barFill
                     : isLeader && liveTally
-                      ? 'bg-[#D4A459]'
-                      : 'bg-white/25'
+                      ? 'bg-[var(--tone-amber-bar)]'
+                      : 'bg-[var(--bar-neutral-fill)]'
                 }`}
                 style={{
                   width: `${barWidthPercent}%`,

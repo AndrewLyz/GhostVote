@@ -423,6 +423,9 @@ export function AdminPage() {
                     settings={selectedEvent}
                     aggregates={aggregates}
                     onSave={(next) => saveEventSettings(selectedEvent.id, next)}
+                    onSelectTheme={(theme) =>
+                      updateEventControl(selectedEvent.id, { theme })
+                    }
                     onDirtyChange={setEditorDirty}
                   />
                 )}

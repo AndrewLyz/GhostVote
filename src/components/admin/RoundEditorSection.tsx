@@ -27,10 +27,12 @@ import {
 import { validateEventSettings } from '../../domain/voting';
 import { GlassModal } from '../GlassModal';
 import { QuickOwnerAssignModal } from './QuickOwnerAssignModal';
+import { ThemeSelectorCard } from './ThemeSelectorCard';
 import type {
   CategoryConfig,
   CategoryTone,
   EventSettings,
+  EventTheme,
   RoundAggregate,
   RoundConfig,
 } from '../../domain/types';
@@ -39,6 +41,7 @@ interface RoundEditorSectionProps {
   settings: EventSettings;
   aggregates: Record<string, RoundAggregate>;
   onSave: (next: EventSettings) => Promise<void>;
+  onSelectTheme?: (theme: EventTheme) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
@@ -110,6 +113,7 @@ export function RoundEditorSection({
   settings,
   aggregates,
   onSave,
+  onSelectTheme,
   onDirtyChange,
 }: RoundEditorSectionProps) {
   const [draft, setDraft] = useState<EventSettings>(settings);
@@ -353,6 +357,18 @@ export function RoundEditorSection({
           className="w-full px-4 py-3 rounded-xl bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-base text-[#F6F5F0]"
         />
       </div>
+
+      {/* Event Theme Selector (Instant Sync) */}
+      {onSelectTheme && (
+        <ThemeSelectorCard
+          currentTheme={settings.theme}
+          onSelectTheme={async (theme) => {
+            setDraft((prev) => ({ ...prev, theme }));
+            await onSelectTheme(theme);
+          }}
+          variant="cards"
+        />
+      )}
 
       {/* Blind-Voting Owner / Participants Pool (Optional) */}
       <div className="glass-card rounded-2xl p-5 space-y-3.5">

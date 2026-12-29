@@ -100,14 +100,16 @@ export function VerticalBarChart({
     : 'min-h-[150px] sm:min-h-[180px] md:min-h-[200px]';
 
   return (
-    <div className="glass-card rounded-2xl p-4 md:p-6 flex-1 min-h-0 flex flex-col gap-3">
+    <div className="glass-card p-4 md:p-6 flex-1 min-h-0 flex flex-col gap-3">
       {isTopStageMode && (
-        <div className="flex items-center justify-between text-xs text-[#A5A29A] shrink-0">
-          <span className="inline-flex items-center gap-1.5">
-            <span className={`w-1.5 h-1.5 rounded-full ${tokens.dot}`} />
+        <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] shrink-0">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className={`w-2 h-2 rounded-full ${tokens.dot}`} />
             領先榜 Top {TOP_STAGE_LIMIT}（共 {items.length} 位候選人）
           </span>
-          <span className="text-[#74716A]">其餘人選即時顯示於下方全員牆</span>
+          <span className="text-[var(--text-muted)]">
+            其餘人選即時顯示於下方全員牆
+          </span>
         </div>
       )}
 
@@ -141,17 +143,17 @@ export function VerticalBarChart({
                 <div className="h-[22px] flex items-center justify-center">
                   {highlightWinner ? (
                     <span
-                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] md:text-xs font-semibold ${tokens.badgeBg}`}
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] md:text-xs font-bold ${tokens.badgeBg}`}
                     >
                       <Crown className="w-3 h-3" />
                       <span>#1</span>
                     </span>
                   ) : isLeader && liveTally ? (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#D4A459]/20 border border-[#D4A459]/45 text-[#E3B873] text-[10px] font-semibold">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[var(--tone-amber-badge-bg)] border border-[var(--tone-amber-border)] text-[var(--tone-amber-badge-text)] text-[10px] font-bold">
                       領先
                     </span>
                   ) : (
-                    <span className="text-[10px] md:text-xs font-mono text-[#74716A]">
+                    <span className="text-[10px] md:text-xs font-mono text-[var(--text-muted)] font-medium">
                       #{item.rank}
                     </span>
                   )}
@@ -159,7 +161,10 @@ export function VerticalBarChart({
 
                 <div className="flex items-baseline justify-center gap-1 mt-0.5 leading-none">
                   <span
-                    className={`font-mono font-semibold transition-colors ${
+                    key={justScored ? `v-${item.votes}` : 'static'}
+                    className={`font-mono font-bold transition-colors ${
+                      justScored ? 'animate-number-pop' : ''
+                    } ${
                       isProjector
                         ? isDense
                           ? 'text-lg sm:text-xl md:text-3xl'
@@ -169,15 +174,13 @@ export function VerticalBarChart({
                       highlightWinner
                         ? tokens.text
                         : isLeader && liveTally
-                          ? 'text-[#E3B873]'
-                          : 'text-[#F6F5F0]'
+                          ? 'text-[var(--tone-amber-text)]'
+                          : 'text-[var(--text-strong)]'
                     }`}
                   >
                     {item.votes}
                   </span>
-                  <span
-                    className="hidden sm:inline font-mono text-[#A5A29A] text-[10px] md:text-xs"
-                  >
+                  <span className="hidden sm:inline font-mono text-[var(--text-secondary)] text-[10px] md:text-xs">
                     {item.percentage.toFixed(0)}%
                   </span>
                 </div>
@@ -207,16 +210,18 @@ export function VerticalBarChart({
                 className="h-full flex justify-center min-w-0"
               >
                 <div
-                  className={`h-full w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border transition-colors duration-200 ${
+                  className={`h-full w-full max-w-[116px] flex items-end justify-center rounded-t-xl px-1 md:px-1.5 pt-1.5 border-[length:var(--border-width)] transition-colors duration-200 ${
                     highlightWinner
-                      ? `bg-black/40 ${tokens.borderActive}`
+                      ? `bg-[var(--bar-track-bg)] ${tokens.borderActive}`
                       : justScored
-                        ? 'bg-white/[0.04] border-white/[0.22]'
-                        : 'bg-black/35 border-white/[0.06]'
+                        ? 'bg-[var(--bar-track-bg)] border-[var(--border-strong)]'
+                        : 'bg-[var(--bar-track-bg)] border-[var(--bar-track-border)]'
                   }`}
                 >
                   <div
-                    className={`w-full rounded-t-lg ${
+                    className={`w-full rounded-t-lg gv-bar-fill ${
+                      highlightWinner ? 'gv-bar-winner' : ''
+                    } ${
                       liveTally
                         ? 'transition-[height] duration-200 ease-out'
                         : 'animate-bar-grow-y'
@@ -224,8 +229,8 @@ export function VerticalBarChart({
                       highlightWinner
                         ? tokens.barFill
                         : isLeader && liveTally
-                          ? 'bg-[#D4A459]'
-                          : 'bg-white/[0.26]'
+                          ? 'bg-[var(--tone-amber-bar)]'
+                          : 'bg-[var(--bar-neutral-fill)]'
                     }`}
                     style={{
                       height: `${heightPercent}%`,
@@ -240,7 +245,7 @@ export function VerticalBarChart({
 
         {/* Band 3: Auto-fit Candidate Names — hugs 1 or 2 lines tightly with zero wasted space */}
         <div
-          className={`grid shrink-0 pt-2 border-t border-white/[0.09] ${gridGapClass}`}
+          className={`grid shrink-0 pt-2 border-t border-[var(--border-subtle)] ${gridGapClass}`}
           style={gridStyle}
         >
           {barItems.map((item) => {
@@ -259,8 +264,10 @@ export function VerticalBarChart({
               >
                 <p
                   title={item.name}
-                  className={`font-medium leading-[1.25] break-words line-clamp-2 w-full px-0.5 ${nameSizeClass} ${
-                    highlightWinner ? 'text-[#F6F5F0]' : 'text-[#EEEDE8]'
+                  className={`font-semibold leading-[1.25] break-words line-clamp-2 w-full px-0.5 ${nameSizeClass} ${
+                    highlightWinner
+                      ? 'text-[var(--text-strong)]'
+                      : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {item.name}
@@ -273,20 +280,20 @@ export function VerticalBarChart({
 
       {/* Compact All-Candidates Live Pill Wall when > 12 candidates */}
       {wallItems.length > 0 && (
-        <div className="pt-2.5 border-t border-white/[0.08] shrink-0">
+        <div className="pt-2.5 border-t border-[var(--border-subtle)] shrink-0">
           <div className="flex flex-wrap gap-1.5">
             {wallItems.map((item) => (
               <div
                 key={item.optionId}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-pill text-[11px] md:text-xs tabular-nums"
               >
-                <span className="font-mono text-[#74716A] text-[10px]">
+                <span className="font-mono text-[var(--text-muted)] text-[10px]">
                   #{item.rank}
                 </span>
-                <span className="text-[#EEEDE8] font-medium max-w-[110px] truncate">
+                <span className="text-[var(--text-primary)] font-medium max-w-[110px] truncate">
                   {item.name}
                 </span>
-                <span className="font-mono font-semibold text-[#A5A29A]">
+                <span className="font-mono font-bold text-[var(--text-secondary)]">
                   {item.votes}
                 </span>
               </div>

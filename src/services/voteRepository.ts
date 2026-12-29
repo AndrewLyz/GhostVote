@@ -22,6 +22,7 @@ import {
   generateSimulatedVotes,
   validateBallotSubmission,
 } from '../domain/voting';
+import { resolveEventTheme } from '../domain/theme';
 import type {
   Ballot,
   EventRecord,
@@ -61,6 +62,7 @@ function parseSettings(data: DocumentData): EventSettings {
 
   return {
     eventTitle: typeof data.eventTitle === 'string' ? data.eventTitle : '未命名活動',
+    theme: resolveEventTheme(data.theme),
     phase: (data.phase as Phase) ?? 'voting',
     currentRoundIndex:
       typeof data.currentRoundIndex === 'number' ? data.currentRoundIndex : 0,
@@ -363,6 +365,7 @@ export async function updateEventControl(
   patch: Partial<
     Pick<
       EventSettings,
+      | 'theme'
       | 'phase'
       | 'currentRoundIndex'
       | 'revealMode'

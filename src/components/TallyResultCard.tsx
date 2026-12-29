@@ -147,12 +147,12 @@ export function TallyResultCard({
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${tokens.dot}`} />
           <div className="min-w-0">
             {roundTitle && (
-              <p className="text-[11px] text-[#74716A] leading-tight">
+              <p className="text-[11px] text-[var(--text-muted)] leading-tight font-medium">
                 {roundTitle}
               </p>
             )}
             <h3
-              className={`truncate font-medium text-[#F6F5F0] leading-tight ${
+              className={`gv-heading truncate font-semibold text-[var(--text-strong)] leading-tight ${
                 size === 'projector'
                   ? 'text-xl md:text-3xl'
                   : 'text-lg md:text-xl'
@@ -165,12 +165,12 @@ export function TallyResultCard({
 
         <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
           {animate && !isFinished ? (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4A459]/15 border border-[#D4A459]/40 text-[#E3B873]">
-              <span className="w-2 h-2 rounded-full bg-[#E3B873] animate-pulse" />
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--tone-amber-badge-bg)] border border-[var(--tone-amber-border)] text-[var(--tone-amber-badge-text)] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[var(--tone-amber)] animate-pulse" />
               開票中 {currentFrame.openedVotes} / {currentFrame.totalVotes} 票
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#74A07D]/15 border border-[#74A07D]/35 text-[#92BD9A]">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--tone-sage-badge-bg)] border border-[var(--tone-sage-border)] text-[var(--tone-sage-badge-text)] font-semibold">
               已開完 · 共 {currentFrame.totalVotes} 票（累計{' '}
               {aggregate?.voterCount ?? 0} 人次）
             </span>

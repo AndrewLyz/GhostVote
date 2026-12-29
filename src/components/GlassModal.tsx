@@ -42,12 +42,12 @@ export function GlassModal({
           onClose();
         }
       }}
-      className={`fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-center p-4 pb-safe ${
+      className={`fixed inset-0 z-50 bg-[var(--bg-modal-backdrop)] backdrop-blur-sm flex justify-center p-4 pb-safe ${
         alignBottomOnMobile ? 'items-end sm:items-center' : 'items-center'
       }`}
     >
       <div
-        className={`w-full ${maxWidthClass} glass-card ${borderClass} rounded-2xl p-6 animate-card-reveal`}
+        className={`w-full ${maxWidthClass} glass-card ${borderClass} p-6 animate-card-reveal text-[var(--text-primary)]`}
       >
         {children}
       </div>

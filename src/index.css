@@ -1,18 +1,300 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
+  /* =========================================================================
+   * Theme 1 (Default): Minimal / Tech — Muji minimalist × dark flat Liquid Glass
+   * ========================================================================= */
+  :root,
+  :root[data-theme="minimal"] {
+    --font-display: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Inter", sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Inter", sans-serif;
+
     --bg-canvas: #131312;
+    --bg-canvas-gradient: none;
     --bg-surface: #1C1C1A;
     --bg-elevated: #252522;
+    --bg-well: rgba(0, 0, 0, 0.35);
+    --bg-option: rgba(255, 255, 255, 0.025);
+    --bg-option-hover: rgba(255, 255, 255, 0.045);
+    --bg-option-disabled: rgba(255, 255, 255, 0.015);
+    --bg-modal-backdrop: rgba(0, 0, 0, 0.75);
+
+    --card-bg: rgba(30, 30, 28, 0.72);
+    --bar-bg: rgba(19, 19, 18, 0.82);
+    --pill-bg: rgba(255, 255, 255, 0.04);
+    --pill-active-bg: rgba(255, 255, 255, 0.13);
+    --pill-active-border: rgba(255, 255, 255, 0.28);
+
     --border-subtle: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.16);
+    --border-width: 1px;
+    --radius-card: 1rem;
+    --radius-control: 0.75rem;
+
+    --shadow-card: 0 12px 32px -14px rgba(0, 0, 0, 0.65);
+    --shadow-control: none;
+    --shadow-control-active: none;
+    --shadow-pill: none;
+    --card-blur: 14px;
+    --bar-blur: 18px;
+
+    --text-strong: #F6F5F0;
     --text-primary: #EEEDE8;
     --text-secondary: #A5A29A;
     --text-muted: #74716A;
+
+    --btn-primary-bg: #74A07D;
+    --btn-primary-hover: #84B08D;
+    --btn-primary-text: #131312;
+    --btn-primary-border: transparent;
+    --btn-disabled-bg: rgba(255, 255, 255, 0.06);
+    --btn-disabled-text: #74716A;
+    --btn-disabled-border: rgba(255, 255, 255, 0.06);
+
+    --bar-track-bg: rgba(0, 0, 0, 0.35);
+    --bar-track-border: rgba(255, 255, 255, 0.06);
+    --bar-neutral-fill: rgba(255, 255, 255, 0.26);
+
     --accent-sage: #74A07D;
     --accent-amber: #D4A459;
     --accent-coral: #D67A6A;
+
+    /* Category semantic tones */
+    --tone-amber: #D4A459;
+    --tone-amber-text: #E3B873;
+    --tone-amber-badge-bg: rgba(212, 164, 89, 0.15);
+    --tone-amber-badge-text: #E3B873;
+    --tone-amber-border: rgba(212, 164, 89, 0.35);
+    --tone-amber-border-strong: rgba(212, 164, 89, 0.7);
+    --tone-amber-surface: rgba(212, 164, 89, 0.09);
+    --tone-amber-bar: #D4A459;
+    --tone-amber-winner-bg: rgba(38, 35, 28, 0.8);
+
+    --tone-coral: #D67A6A;
+    --tone-coral-text: #E59789;
+    --tone-coral-badge-bg: rgba(214, 122, 106, 0.15);
+    --tone-coral-badge-text: #E59789;
+    --tone-coral-border: rgba(214, 122, 106, 0.35);
+    --tone-coral-border-strong: rgba(214, 122, 106, 0.7);
+    --tone-coral-surface: rgba(214, 122, 106, 0.09);
+    --tone-coral-bar: #D67A6A;
+    --tone-coral-winner-bg: rgba(38, 30, 29, 0.8);
+
+    --tone-sage: #74A07D;
+    --tone-sage-text: #92BD9A;
+    --tone-sage-badge-bg: rgba(116, 160, 125, 0.15);
+    --tone-sage-badge-text: #92BD9A;
+    --tone-sage-border: rgba(116, 160, 125, 0.35);
+    --tone-sage-border-strong: rgba(116, 160, 125, 0.7);
+    --tone-sage-surface: rgba(116, 160, 125, 0.1);
+    --tone-sage-bar: #74A07D;
+    --tone-sage-winner-bg: rgba(30, 37, 32, 0.8);
+
+    --check-ink: #131312;
+    --heading-shadow: none;
+    --bar-winner-glow: none;
+  }
+
+  /* =========================================================================
+   * Theme 2: Party — Bold, joyful Neubrutalism with thick ink borders & hard shadows
+   * ========================================================================= */
+  :root[data-theme="party"] {
+    --font-display: "Fredoka", "Zen Maru Gothic", "PingFang TC", "Noto Sans TC", sans-serif;
+    --font-body: "Zen Maru Gothic", "Fredoka", "PingFang TC", "Noto Sans TC", sans-serif;
+
+    --bg-canvas: #FFE599;
+    --bg-canvas-gradient: linear-gradient(
+      135deg,
+      #FFF2A6 0%,
+      #FFC4B8 38%,
+      #FFD6E0 68%,
+      #A8F5E5 100%
+    );
+    --bg-surface: #FFFDF7;
+    --bg-elevated: #FFF9E2;
+    --bg-well: #FFF4D2;
+    --bg-option: #FFFFFF;
+    --bg-option-hover: #FFF6CC;
+    --bg-option-disabled: #F1ECE1;
+    --bg-modal-backdrop: rgba(24, 24, 27, 0.62);
+
+    --card-bg: #FFFDF7;
+    --bar-bg: rgba(255, 253, 247, 0.94);
+    --pill-bg: #FFF9E2;
+    --pill-active-bg: #FFD60A;
+    --pill-active-border: #18181B;
+
+    --border-subtle: #18181B;
+    --border-strong: #18181B;
+    --border-width: 2.5px;
+    --radius-card: 1.35rem;
+    --radius-control: 1rem;
+
+    --shadow-card: 5px 5px 0px #18181B;
+    --shadow-control: 3px 3px 0px #18181B;
+    --shadow-control-active: 1px 1px 0px #18181B;
+    --shadow-pill: 2px 2px 0px #18181B;
+    --card-blur: 0px;
+    --bar-blur: 8px;
+
+    --text-strong: #111114;
+    --text-primary: #18181B;
+    --text-secondary: #3F3F46;
+    --text-muted: #52525B;
+
+    --btn-primary-bg: #FF4D6D;
+    --btn-primary-hover: #FF3358;
+    --btn-primary-text: #FFFFFF;
+    --btn-primary-border: #18181B;
+    --btn-disabled-bg: #E7E2D6;
+    --btn-disabled-text: #6B6860;
+    --btn-disabled-border: #A19D94;
+
+    --bar-track-bg: #FFF4D2;
+    --bar-track-border: #18181B;
+    --bar-neutral-fill: #8E9AAF;
+
+    --accent-sage: #00C49A;
+    --accent-amber: #FFB703;
+    --accent-coral: #FF4D6D;
+
+    /* High-contrast party semantic tones (dark ink on bright pills!) */
+    --tone-amber: #FFB703;
+    --tone-amber-text: #9A5B00;
+    --tone-amber-badge-bg: #FFD60A;
+    --tone-amber-badge-text: #18181B;
+    --tone-amber-border: #18181B;
+    --tone-amber-border-strong: #18181B;
+    --tone-amber-surface: #FFF0A6;
+    --tone-amber-bar: #FFB703;
+    --tone-amber-winner-bg: #FFF3B0;
+
+    --tone-coral: #FF4D6D;
+    --tone-coral-text: #B8143B;
+    --tone-coral-badge-bg: #FFCCD5;
+    --tone-coral-badge-text: #18181B;
+    --tone-coral-border: #18181B;
+    --tone-coral-border-strong: #18181B;
+    --tone-coral-surface: #FFDCE3;
+    --tone-coral-bar: #FF4D6D;
+    --tone-coral-winner-bg: #FFE0E7;
+
+    --tone-sage: #00C49A;
+    --tone-sage-text: #066E57;
+    --tone-sage-badge-bg: #A8F5E5;
+    --tone-sage-badge-text: #18181B;
+    --tone-sage-border: #18181B;
+    --tone-sage-border-strong: #18181B;
+    --tone-sage-surface: #C9FBF0;
+    --tone-sage-bar: #00C49A;
+    --tone-sage-winner-bg: #D5FCF3;
+
+    --check-ink: #18181B;
+    --heading-shadow: 2px 2px 0px rgba(24, 24, 27, 0.16);
+    --bar-winner-glow: none;
+  }
+
+  /* =========================================================================
+   * Theme 3: Neon Night — Deep purple stage × electric cyan & magenta glow
+   * ========================================================================= */
+  :root[data-theme="neon"] {
+    --font-display: "Fredoka", "PingFang TC", "Noto Sans TC", sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Inter", sans-serif;
+
+    --bg-canvas: #0B061B;
+    --bg-canvas-gradient: radial-gradient(
+        circle at 15% 12%,
+        rgba(168, 85, 247, 0.28) 0%,
+        transparent 45%
+      ),
+      radial-gradient(
+        circle at 86% 80%,
+        rgba(0, 240, 255, 0.2) 0%,
+        transparent 45%
+      ),
+      linear-gradient(150deg, #090417 0%, #150830 55%, #071326 100%);
+    --bg-surface: #140B2B;
+    --bg-elevated: #1E1140;
+    --bg-well: rgba(6, 3, 18, 0.62);
+    --bg-option: rgba(255, 255, 255, 0.04);
+    --bg-option-hover: rgba(0, 240, 255, 0.09);
+    --bg-option-disabled: rgba(255, 255, 255, 0.02);
+    --bg-modal-backdrop: rgba(6, 3, 18, 0.8);
+
+    --card-bg: rgba(22, 12, 48, 0.82);
+    --bar-bg: rgba(11, 6, 27, 0.88);
+    --pill-bg: rgba(0, 240, 255, 0.08);
+    --pill-active-bg: rgba(0, 240, 255, 0.22);
+    --pill-active-border: #00F0FF;
+
+    --border-subtle: rgba(0, 240, 255, 0.24);
+    --border-strong: rgba(0, 240, 255, 0.55);
+    --border-width: 1.5px;
+    --radius-card: 1.15rem;
+    --radius-control: 0.85rem;
+
+    --shadow-card: 0 0 28px -10px rgba(0, 240, 255, 0.32),
+      0 14px 32px -12px rgba(0, 0, 0, 0.8);
+    --shadow-control: 0 0 14px -6px rgba(0, 240, 255, 0.35);
+    --shadow-control-active: 0 0 8px -2px rgba(0, 240, 255, 0.55);
+    --shadow-pill: none;
+    --card-blur: 14px;
+    --bar-blur: 18px;
+
+    --text-strong: #FFFFFF;
+    --text-primary: #F3EEFF;
+    --text-secondary: #C4B5FD;
+    --text-muted: #8E7CC3;
+
+    --btn-primary-bg: #00F0FF;
+    --btn-primary-hover: #47F6FF;
+    --btn-primary-text: #090417;
+    --btn-primary-border: #00F0FF;
+    --btn-disabled-bg: rgba(255, 255, 255, 0.07);
+    --btn-disabled-text: #7A6CA6;
+    --btn-disabled-border: rgba(255, 255, 255, 0.09);
+
+    --bar-track-bg: rgba(6, 3, 18, 0.65);
+    --bar-track-border: rgba(0, 240, 255, 0.2);
+    --bar-neutral-fill: rgba(196, 181, 253, 0.38);
+
+    --accent-sage: #00F0FF;
+    --accent-amber: #FFE600;
+    --accent-coral: #FF2E93;
+
+    --tone-amber: #FFE600;
+    --tone-amber-text: #FFE600;
+    --tone-amber-badge-bg: rgba(255, 230, 0, 0.16);
+    --tone-amber-badge-text: #FFF066;
+    --tone-amber-border: rgba(255, 230, 0, 0.55);
+    --tone-amber-border-strong: #FFE600;
+    --tone-amber-surface: rgba(255, 230, 0, 0.12);
+    --tone-amber-bar: #FFE600;
+    --tone-amber-winner-bg: rgba(48, 38, 12, 0.72);
+
+    --tone-coral: #FF2E93;
+    --tone-coral-text: #FF6EB4;
+    --tone-coral-badge-bg: rgba(255, 46, 147, 0.18);
+    --tone-coral-badge-text: #FF8AC2;
+    --tone-coral-border: rgba(255, 46, 147, 0.55);
+    --tone-coral-border-strong: #FF2E93;
+    --tone-coral-surface: rgba(255, 46, 147, 0.14);
+    --tone-coral-bar: #FF2E93;
+    --tone-coral-winner-bg: rgba(56, 12, 40, 0.76);
+
+    --tone-sage: #00F0FF;
+    --tone-sage-text: #5CF5FF;
+    --tone-sage-badge-bg: rgba(0, 240, 255, 0.16);
+    --tone-sage-badge-text: #7AF7FF;
+    --tone-sage-border: rgba(0, 240, 255, 0.5);
+    --tone-sage-border-strong: #00F0FF;
+    --tone-sage-surface: rgba(0, 240, 255, 0.12);
+    --tone-sage-bar: #00F0FF;
+    --tone-sage-winner-bg: rgba(10, 42, 56, 0.76);
+
+    --check-ink: #090417;
+    --heading-shadow: 0 0 18px rgba(0, 240, 255, 0.38);
+    --bar-winner-glow: 0 0 22px -2px rgba(0, 240, 255, 0.48);
   }
 
   html {
@@ -20,7 +302,7 @@
   }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Inter", sans-serif;
+    font-family: var(--font-body);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-feature-settings: "tnum" on, "lnum" on;
@@ -31,32 +313,145 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px solid rgba(116, 160, 125, 0.65);
+    outline: 2px solid var(--accent-sage);
     outline-offset: 2px;
   }
 }
 
-/* Flat dark Liquid Glass surfaces — crisp 1px edge, subtle blur, zero waves/gradients */
+/* =========================================================================
+ * Theme-aware Surface Primitives
+ * ========================================================================= */
+
+.gv-stage-bg {
+  background-color: var(--bg-canvas);
+  background-image: var(--bg-canvas-gradient);
+  color: var(--text-primary);
+  position: relative;
+}
+
 .glass-card {
-  background-color: rgba(30, 30, 28, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.65);
+  background-color: var(--card-bg);
+  backdrop-filter: blur(var(--card-blur));
+  -webkit-backdrop-filter: blur(var(--card-blur));
+  border: var(--border-width) solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
 }
 
 .glass-bar {
-  background-color: rgba(19, 19, 18, 0.82);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--bar-bg);
+  backdrop-filter: blur(var(--bar-blur));
+  -webkit-backdrop-filter: blur(var(--bar-blur));
+  border-color: var(--border-subtle);
+  border-bottom-width: var(--border-width);
+}
+
+.glass-bar-bottom {
+  background-color: var(--bar-bg);
+  backdrop-filter: blur(var(--bar-blur));
+  -webkit-backdrop-filter: blur(var(--bar-blur));
+  border-color: var(--border-subtle);
+  border-top-width: var(--border-width);
 }
 
 .glass-pill {
-  background-color: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: var(--pill-bg);
+  backdrop-filter: blur(var(--card-blur));
+  -webkit-backdrop-filter: blur(var(--card-blur));
+  border: var(--border-width) solid var(--border-subtle);
+  box-shadow: var(--shadow-pill);
+}
+
+.gv-heading {
+  font-family: var(--font-display);
+  text-shadow: var(--heading-shadow);
+}
+
+.gv-btn-primary {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: var(--border-width) solid var(--btn-primary-border);
+  box-shadow: var(--shadow-control);
+  border-radius: var(--radius-control);
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.gv-btn-primary:hover:not(:disabled) {
+  background-color: var(--btn-primary-hover);
+}
+
+.gv-btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px) scale(0.985);
+  box-shadow: var(--shadow-control-active);
+}
+
+.gv-btn-primary:disabled {
+  background-color: var(--btn-disabled-bg);
+  color: var(--btn-disabled-text);
+  border-color: var(--btn-disabled-border);
+  box-shadow: none;
+}
+
+.gv-option-card {
+  border-width: var(--border-width);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.gv-option-card:active:not(:disabled) {
+  transform: translate(2px, 2px) scale(0.98);
+  box-shadow: var(--shadow-control-active);
+}
+
+:root[data-theme="party"] .gv-option-card[data-selected="true"] {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #18181B;
+}
+
+:root[data-theme="party"] .gv-bar-fill {
+  border-top: 2px solid #18181B;
+  border-left: 2px solid #18181B;
+  border-right: 2px solid #18181B;
+}
+
+:root[data-theme="neon"] .gv-bar-winner {
+  box-shadow: var(--bar-winner-glow);
+}
+
+/* =========================================================================
+ * Ambient Party / Neon Decorative Layer (pure CSS transform/opacity)
+ * ========================================================================= */
+
+.gv-ambient-layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.gv-ambient-shape {
+  position: absolute;
+  will-change: transform;
+  animation: ambientFloat 16s ease-in-out infinite alternate;
+}
+
+@keyframes ambientFloat {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) rotate(12deg);
+  }
+  100% {
+    transform: translate3d(-14px, 16px, 0) rotate(-10deg);
+  }
 }
 
 .tabular-nums {
@@ -138,6 +533,26 @@
   animation: cardReveal 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes partyBounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+:root[data-theme="party"] .animate-vote-done,
+:root[data-theme="neon"] .animate-vote-done {
+  animation: partyBounceIn 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @keyframes countdownPulse {
   0% {
     opacity: 0;
@@ -168,7 +583,7 @@
   }
   50% {
     opacity: 1;
-    transform: scale(1.06);
+    transform: scale(1.08);
   }
   100% {
     opacity: 1;
@@ -178,7 +593,7 @@
 
 .animate-number-pop {
   display: inline-block;
-  animation: numberPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: numberPop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 @keyframes plusOneFloat {
@@ -198,4 +613,29 @@
 
 .animate-plus-one {
   animation: plusOneFloat 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .gv-ambient-shape,
+  .animate-bar-grow,
+  .animate-bar-grow-y,
+  .animate-stage-enter,
+  .animate-card-reveal,
+  .animate-vote-done,
+  .animate-countdown-step,
+  .animate-number-pop,
+  .animate-plus-one {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .gv-option-card,
+  .gv-btn-primary {
+    transition: none !important;
+  }
 }

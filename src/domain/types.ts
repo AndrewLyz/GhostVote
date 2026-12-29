@@ -1,5 +1,7 @@
 export type Phase = 'voting' | 'closed' | 'revealed';
 
+export type EventTheme = 'minimal' | 'party' | 'neon';
+
 export type RevealMode = 'all' | 'step';
 
 export type RevealScope =
@@ -41,6 +43,7 @@ export interface RoundConfig {
 
 export interface EventSettings {
   eventTitle: string;
+  theme?: EventTheme;
   phase: Phase;
   currentRoundIndex: number;
   revealMode: RevealMode;

@@ -21,6 +21,7 @@ import {
   resolveRevealScope,
 } from '../../domain/reveal';
 import { GlassModal } from '../GlassModal';
+import { ThemeSelectorCard } from './ThemeSelectorCard';
 import { getAppRouteUrl } from '../../utils/url';
 import type {
   EventSettings,
@@ -33,6 +34,7 @@ import type {
 type ControlPatch = Partial<
   Pick<
     EventSettings,
+    | 'theme'
     | 'phase'
     | 'currentRoundIndex'
     | 'revealMode'
@@ -120,6 +122,14 @@ export function ControlPanelSection({
 
   return (
     <section className="space-y-6 animate-stage-enter">
+      {/* Quick Theme Switcher */}
+      <ThemeSelectorCard
+        currentTheme={settings.theme}
+        onSelectTheme={(theme) => runAction({ theme })}
+        variant="compact"
+        disabled={busy}
+      />
+
       {/* Phase selector */}
       <div className="glass-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
