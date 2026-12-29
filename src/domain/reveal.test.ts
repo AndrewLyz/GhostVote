@@ -319,9 +319,9 @@ describe('rankOptions', () => {
 
     const ranked = rankOptions(round1, 'best', aggregate);
     expect(ranked).toEqual([
-      { optionId: 'optB', name: 'B 組', votes: 3, percentage: 60, rank: 1 },
-      { optionId: 'optA', name: 'A 組', votes: 1, percentage: 20, rank: 2 },
-      { optionId: 'optC', name: 'C 組', votes: 1, percentage: 20, rank: 2 },
+      { optionId: 'optB', name: 'B 組', avatarKey: 'B 組', votes: 3, percentage: 60, rank: 1 },
+      { optionId: 'optA', name: 'A 組', avatarKey: 'A 組', votes: 1, percentage: 20, rank: 2 },
+      { optionId: 'optC', name: 'C 組', avatarKey: 'C 組', votes: 1, percentage: 20, rank: 2 },
     ]);
   });
 

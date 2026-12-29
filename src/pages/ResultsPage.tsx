@@ -707,6 +707,7 @@ export function ResultsPage() {
                         }
                         chartVariant="vertical"
                         showOwnerInLabel
+                        participantAvatars={settings.participantAvatars}
                         animationKey={`review-${reviewRound.id}-${cat.id}`}
                       />
                     </section>
@@ -891,6 +892,7 @@ export function ResultsPage() {
                               }
                               chartVariant="vertical"
                               showOwnerInLabel={!step.isCombined}
+                              participantAvatars={settings.participantAvatars}
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
                               onTick={(p) => audioRef.current.sfx.tallyTick(p)}
                               onFinished={() =>
@@ -961,6 +963,7 @@ export function ResultsPage() {
                           }
                           chartVariant="vertical"
                           showOwnerInLabel={!step.isCombined}
+                          participantAvatars={settings.participantAvatars}
                           animationKey={`all-${step.stepIndex}`}
                           onTick={(p) => audioRef.current.sfx.tallyTick(p)}
                           onFinished={() =>

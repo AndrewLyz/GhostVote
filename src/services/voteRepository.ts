@@ -86,6 +86,16 @@ function parseSettings(data: DocumentData): EventSettings {
     ...(Array.isArray(data.participants)
       ? { participants: data.participants.filter((p): p is string => typeof p === 'string') }
       : {}),
+    ...(data.participantAvatars && typeof data.participantAvatars === 'object'
+      ? {
+          participantAvatars: Object.fromEntries(
+            Object.entries(data.participantAvatars as Record<string, unknown>).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[0] === 'string' && typeof entry[1] === 'string'
+            )
+          ),
+        }
+      : {}),
     ...(typeof data.revealGroupByOwner === 'boolean'
       ? { revealGroupByOwner: data.revealGroupByOwner }
       : {}),

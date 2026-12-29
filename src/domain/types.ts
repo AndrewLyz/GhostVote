@@ -56,6 +56,7 @@ export interface EventSettings {
   revealedStep: number;
   rounds: RoundConfig[];
   participants?: string[];
+  participantAvatars?: Record<string, string>;
   revealGroupByOwner?: boolean;
 }
 
@@ -101,6 +102,7 @@ export interface RevealStepItem {
 export interface RankedOptionResult {
   optionId: string;
   name: string;
+  avatarKey?: string;
   votes: number;
   percentage: number;
   rank: number;

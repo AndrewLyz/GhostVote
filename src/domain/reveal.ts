@@ -307,6 +307,7 @@ export function rankOptions(
     return {
       optionId: opt.id,
       name: displayName,
+      avatarKey: owner || opt.name.trim(),
       votes,
       percentage,
       originalIndex,
@@ -331,6 +332,7 @@ export function rankOptions(
   return outputSource.map((item) => ({
     optionId: item.optionId,
     name: item.name,
+    avatarKey: item.avatarKey,
     votes: item.votes,
     percentage: item.percentage,
     rank: rankByOptionId.get(item.optionId) ?? 1,

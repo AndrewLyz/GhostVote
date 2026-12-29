@@ -1,6 +1,8 @@
 import { Crown } from 'lucide-react';
 import { getToneTokens } from '../domain/theme';
 import type { CategoryTone, RankedOptionResult } from '../domain/types';
+import { resolveAvatarUrl } from '../utils/avatarImage';
+import { ParticipantAvatar } from './ParticipantAvatar';
 
 interface ResultBarListProps {
   items: RankedOptionResult[];
@@ -11,6 +13,7 @@ interface ResultBarListProps {
   scaleMax?: number;
   categoryLabel?: string;
   categoryTone?: CategoryTone;
+  participantAvatars?: Record<string, string>;
 }
 
 export function ResultBarList({
@@ -22,6 +25,7 @@ export function ResultBarList({
   scaleMax,
   categoryLabel = '',
   categoryTone,
+  participantAvatars,
 }: ResultBarListProps) {
   const maxVotes = Math.max(scaleMax ?? 0, ...items.map((i) => i.votes), 1);
   const isProjector = size === 'projector';
@@ -62,6 +66,16 @@ export function ResultBarList({
                   {highlightWinner && <Crown className="w-3.5 h-3.5" />}#
                   {item.rank}
                 </span>
+                {participantAvatars && Object.keys(participantAvatars).length > 0 && (
+                  <ParticipantAvatar
+                    name={item.avatarKey ?? item.name}
+                    src={resolveAvatarUrl(
+                      item.avatarKey ?? item.name,
+                      participantAvatars
+                    )}
+                    size="xs"
+                  />
+                )}
                 <span
                   className={`truncate font-semibold ${
                     isProjector ? 'text-2xl md:text-3xl' : 'text-[15px]'

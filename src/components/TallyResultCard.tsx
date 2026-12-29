@@ -23,6 +23,7 @@ interface TallyResultCardProps {
   size?: 'compact' | 'projector';
   chartVariant?: 'vertical' | 'horizontal';
   showOwnerInLabel?: boolean;
+  participantAvatars?: Record<string, string>;
   animationKey: string;
   onTick?: (progress01: number) => void;
   onFinished?: () => void;
@@ -41,6 +42,7 @@ export function TallyResultCard({
   size = 'projector',
   chartVariant = 'vertical',
   showOwnerInLabel = false,
+  participantAvatars,
   animationKey,
   onTick,
   onFinished,
@@ -202,6 +204,11 @@ export function TallyResultCard({
           animationKey={animationKey}
           liveTally={animate}
           isFinal={isFinished}
+          tallyProgress={
+            currentFrame.totalVotes > 0
+              ? currentFrame.openedVotes / currentFrame.totalVotes
+              : 1
+          }
           scaleMax={finalMaxVotes}
           lastTickOptionId={
             animate && !isFinished ? currentFrame.lastOptionId : undefined
@@ -209,6 +216,7 @@ export function TallyResultCard({
           tickSequence={currentFrame.openedVotes}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
+          participantAvatars={participantAvatars}
         />
       ) : (
         <ResultBarList
@@ -220,6 +228,7 @@ export function TallyResultCard({
           scaleMax={finalMaxVotes}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
+          participantAvatars={participantAvatars}
         />
       )}
     </div>

@@ -52,7 +52,9 @@ import type {
 import { EventNotFoundNotice } from '../components/EventNotFoundNotice';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
 import { GlassModal } from '../components/GlassModal';
+import { ParticipantAvatar } from '../components/ParticipantAvatar';
 import { ResultBarList } from '../components/ResultBarList';
+import { resolveAvatarUrl } from '../utils/avatarImage';
 import { ThemeAmbientBackdrop } from '../components/ThemeAmbientBackdrop';
 
 export function VotePage() {
@@ -627,6 +629,19 @@ export function VotePage() {
                           );
                           const isLockedByOther = lockingLabel !== null;
 
+                          // Blind-voting privacy: ONLY show avatar on VotePage if option.name itself
+                          // matches a known participant name (never reveal hidden option.owner!).
+                          const trimmedOptName = option.name.trim();
+                          const optAvatarUrl = resolveAvatarUrl(
+                            trimmedOptName,
+                            settings.participantAvatars
+                          );
+                          const showOptionAvatar =
+                            Boolean(optAvatarUrl) ||
+                            Boolean(
+                              settings.participants?.includes(trimmedOptName)
+                            );
+
                           if (useStepper) {
                             const canIncrement =
                               !isLockedByOther &&
@@ -643,16 +658,25 @@ export function VotePage() {
                                       : 'bg-[var(--bg-option)] border-[var(--border-subtle)] text-[var(--text-primary)]'
                                 }`}
                               >
-                                <div className="min-w-0 space-y-1">
-                                  <p className="text-[15px] font-semibold truncate">
-                                    {option.name}
-                                  </p>
-                                  {isLockedByOther && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-well)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-                                      <Lock className="w-3 h-3 shrink-0" />
-                                      已於「{lockingLabel}」選擇
-                                    </span>
+                                <div className="flex items-center gap-3 min-w-0">
+                                  {showOptionAvatar && (
+                                    <ParticipantAvatar
+                                      name={trimmedOptName}
+                                      src={optAvatarUrl}
+                                      size="sm"
+                                    />
                                   )}
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-[15px] font-semibold truncate">
+                                      {option.name}
+                                    </p>
+                                    {isLockedByOther && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-well)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                                        <Lock className="w-3 h-3 shrink-0" />
+                                        已於「{lockingLabel}」選擇
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
 
                                 <div className="flex items-center gap-2 shrink-0">
@@ -712,16 +736,25 @@ export function VotePage() {
                                       : 'bg-[var(--bg-option)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-option-hover)] hover:border-[var(--border-strong)]'
                               }`}
                             >
-                              <div className="min-w-0 space-y-1">
-                                <p className="text-[15px] font-semibold truncate">
-                                  {option.name}
-                                </p>
-                                {isLockedByOther && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-well)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-                                    <Lock className="w-3 h-3 shrink-0" />
-                                    已於「{lockingLabel}」選擇
-                                  </span>
+                              <div className="flex items-center gap-3 min-w-0">
+                                {showOptionAvatar && (
+                                  <ParticipantAvatar
+                                    name={trimmedOptName}
+                                    src={optAvatarUrl}
+                                    size="sm"
+                                  />
                                 )}
+                                <div className="min-w-0 space-y-1">
+                                  <p className="text-[15px] font-semibold truncate">
+                                    {option.name}
+                                  </p>
+                                  {isLockedByOther && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-well)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                                      <Lock className="w-3 h-3 shrink-0" />
+                                      已於「{lockingLabel}」選擇
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <div
                                 className={`w-6 h-6 rounded-full border-[length:var(--border-width)] flex items-center justify-center shrink-0 transition-all duration-150 ${
@@ -915,6 +948,7 @@ export function VotePage() {
                               animationKey={`${step.roundId}-${step.categoryId}`}
                               categoryLabel={step.categoryLabel}
                               categoryTone={step.tone}
+                              participantAvatars={settings.participantAvatars}
                             />
                           </section>
                         );

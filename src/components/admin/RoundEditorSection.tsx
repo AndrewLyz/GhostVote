@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
+  ImageOff,
   Loader2,
   Lock,
   Minus,
@@ -25,7 +27,12 @@ import {
   type RoundSyncMode,
 } from '../../domain/defaults';
 import { validateEventSettings } from '../../domain/voting';
+import {
+  compressAvatarFile,
+  estimateAvatarsSizeKB,
+} from '../../utils/avatarImage';
 import { GlassModal } from '../GlassModal';
+import { ParticipantAvatar } from '../ParticipantAvatar';
 import { QuickOwnerAssignModal } from './QuickOwnerAssignModal';
 import { ThemeSelectorCard } from './ThemeSelectorCard';
 import type {
@@ -124,8 +131,53 @@ export function RoundEditorSection({
   const [syncSourceIndex, setSyncSourceIndex] = useState<number | null>(null);
   const [participantInput, setParticipantInput] = useState('');
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+  const [uploadingAvatarFor, setUploadingAvatarFor] = useState<string | null>(
+    null
+  );
+  const [draggingAvatarFor, setDraggingAvatarFor] = useState<string | null>(
+    null
+  );
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const participants = draft.participants ?? [];
+  const participantAvatars = draft.participantAvatars ?? {};
+  const uploadedAvatarCount = Object.keys(participantAvatars).length;
+  const avatarsSizeKB = estimateAvatarsSizeKB(participantAvatars);
+
+  const handleUploadAvatar = async (person: string, file: File | undefined) => {
+    if (!file) return;
+    setUploadingAvatarFor(person);
+    setAvatarError(null);
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      setDraft((prev) => ({
+        ...prev,
+        participantAvatars: {
+          ...(prev.participantAvatars ?? {}),
+          [person]: dataUrl,
+        },
+      }));
+      setSaveNotice(null);
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : '頭像壓縮失敗，請換一張圖片。'
+      );
+    } finally {
+      setUploadingAvatarFor(null);
+    }
+  };
+
+  const handleRemoveAvatar = (person: string) => {
+    setDraft((prev) => {
+      const next = { ...(prev.participantAvatars ?? {}) };
+      delete next[person];
+      return {
+        ...prev,
+        participantAvatars: next,
+      };
+    });
+    setSaveNotice(null);
+  };
 
   const handleAddParticipants = () => {
     const tokens = participantInput
@@ -147,10 +199,15 @@ export function RoundEditorSection({
   };
 
   const handleRemoveParticipant = (name: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      participants: (prev.participants ?? []).filter((p) => p !== name),
-    }));
+    setDraft((prev) => {
+      const nextAvatars = { ...(prev.participantAvatars ?? {}) };
+      delete nextAvatars[name];
+      return {
+        ...prev,
+        participants: (prev.participants ?? []).filter((p) => p !== name),
+        participantAvatars: nextAvatars,
+      };
+    });
     setSaveNotice(null);
   };
 
@@ -414,24 +471,109 @@ export function RoundEditorSection({
           </button>
         </div>
 
+        {avatarError && (
+          <p className="text-xs text-[#E59789]">{avatarError}</p>
+        )}
+
         {participants.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {participants.map((person) => (
-              <span
-                key={person}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-pill text-xs text-[#EEEDE8]"
-              >
-                <span>{person}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveParticipant(person)}
-                  aria-label={`移除 ${person}`}
-                  className="text-[#74716A] hover:text-[#E59789]"
-                >
-                  <X className="w-3 h-3" />
-                </button>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#74716A]">
+              <span>
+                支援點擊或拖曳照片至頭像卡片上傳（自動置中裁切並壓縮為 160×160 WebP）
               </span>
-            ))}
+              {uploadedAvatarCount > 0 && (
+                <span className="font-mono tabular-nums text-[#A5A29A]">
+                  已上傳 {uploadedAvatarCount} 張 · 約 {avatarsSizeKB} KB
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {participants.map((person) => {
+                const avatarSrc = participantAvatars[person];
+                const isUploading = uploadingAvatarFor === person;
+                const isDragging = draggingAvatarFor === person;
+
+                return (
+                  <div
+                    key={person}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDraggingAvatarFor(person);
+                    }}
+                    onDragLeave={() => setDraggingAvatarFor(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDraggingAvatarFor(null);
+                      const file = e.dataTransfer.files?.[0];
+                      void handleUploadAvatar(person, file);
+                    }}
+                    className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border transition-colors ${
+                      isDragging
+                        ? 'bg-[#74A07D]/15 border-[#74A07D]'
+                        : 'bg-white/[0.02] border-white/[0.08]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ParticipantAvatar
+                        name={person}
+                        src={avatarSrc}
+                        size="sm"
+                      />
+                      <span className="text-xs sm:text-sm font-medium text-[#EEEDE8] truncate">
+                        {person}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <label
+                        className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-lg glass-pill hover:bg-white/[0.08] text-[11px] text-[#A5A29A] hover:text-[#F6F5F0] transition-colors"
+                        title={avatarSrc ? '更換頭像' : '上傳頭像'}
+                      >
+                        {isUploading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#92BD9A]" />
+                        ) : (
+                          <Camera className="w-3.5 h-3.5" />
+                        )}
+                        <span>{avatarSrc ? '更換' : '頭像'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            void handleUploadAvatar(person, file);
+                          }}
+                        />
+                      </label>
+
+                      {avatarSrc && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAvatar(person)}
+                          aria-label={`移除 ${person} 的頭像`}
+                          title="移除頭像"
+                          className="p-1.5 rounded-lg hover:bg-white/[0.08] text-[#74716A] hover:text-[#E59789] transition-colors"
+                        >
+                          <ImageOff className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveParticipant(person)}
+                        aria-label={`移除 ${person}`}
+                        title="從名單移除"
+                        className="p-1.5 rounded-lg hover:bg-white/[0.08] text-[#74716A] hover:text-[#E59789] transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

@@ -90,6 +90,9 @@ export function buildNewEventSettings(
     revealStyle: cloneFrom.revealStyle,
     revealedStep: 0,
     ...(cloneFrom.participants ? { participants: [...cloneFrom.participants] } : {}),
+    ...(cloneFrom.participantAvatars
+      ? { participantAvatars: { ...cloneFrom.participantAvatars } }
+      : {}),
     ...(typeof cloneFrom.revealGroupByOwner === 'boolean'
       ? { revealGroupByOwner: cloneFrom.revealGroupByOwner }
       : {}),
