@@ -73,6 +73,7 @@ export function ResultsPage() {
   const completedCardsRef = useRef<Set<string>>(new Set());
 
   const handleCardFinished = (cardKey: string, totalInGroup: number) => {
+    if (animateGroupIndex === null) return;
     completedCardsRef.current.add(cardKey);
     if (completedCardsRef.current.size >= totalInGroup) {
       setTallyRunning(false);

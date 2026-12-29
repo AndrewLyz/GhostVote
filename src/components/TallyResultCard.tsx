@@ -82,7 +82,12 @@ export function TallyResultCard({
   onFinishedRef.current = onFinished;
 
   useEffect(() => {
-    if (!animate || lastIndex <= 0) {
+    if (!animate) {
+      setFrameIndex(lastIndex);
+      return;
+    }
+
+    if (lastIndex <= 0) {
       setFrameIndex(lastIndex);
       onFinishedRef.current?.();
       return;
