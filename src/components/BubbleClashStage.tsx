@@ -11,11 +11,10 @@ import {
 } from 'lucide-react';
 import {
   applyBubbleShockwave,
-  BUBBLE_STAGE_OVERFLOW_THRESHOLD,
-  BUBBLE_STAGE_TOP_LIMIT,
   buildOvertakeRaceTimeline,
   computeBaseDiameter,
   computeBubbleTargetScale,
+  interpolateRaceCounts,
   stepBubblePhysics,
   type BubbleBody,
 } from '../domain/bubblePhysics';
@@ -83,11 +82,6 @@ export function BubbleClashStage({
     return { ...rawCounts };
   }, [countsSignature]);
 
-  const finalMaxVotes = useMemo(
-    () => Math.max(...Object.values(stableFinalCounts), 1),
-    [stableFinalCounts]
-  );
-
   const [replayNonce, setReplayNonce] = useState(0);
   const [localAnimate, setLocalAnimate] = useState(animate);
 
@@ -122,6 +116,13 @@ export function BubbleClashStage({
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const reducedMotionRef = useRef(false);
 
+  // Continuous playback refs so 60fps physics smoothly interpolates sizes without stepping
+  const raceStartMsRef = useRef<number>(performance.now());
+  const isFinalRef = useRef<boolean>(!localAnimate);
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
+  const candidateIdsRef = useRef<string[]>([]);
+
   const onTickRef = useRef(onTick);
   onTickRef.current = onTick;
   const onOvertakeRef = useRef(onOvertake);
@@ -140,7 +141,6 @@ export function BubbleClashStage({
     return () => mq.removeEventListener?.('change', listener);
   }, []);
 
-  // Track stage container dimensions cleanly via ResizeObserver
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -157,26 +157,30 @@ export function BubbleClashStage({
     return () => ro.disconnect();
   }, []);
 
-  // Batched overtake race scheduler (~10–14s total)
+  // Batched overtake race timeline driver (for banners, audio ticks & final finish)
   useEffect(() => {
     if (!localAnimate) {
+      isFinalRef.current = true;
       setFrameIndex(lastIndex);
       return;
     }
     if (lastIndex <= 0) {
+      isFinalRef.current = true;
       setFrameIndex(lastIndex);
       onFinishedRef.current?.();
       return;
     }
 
+    isFinalRef.current = false;
+    raceStartMsRef.current = performance.now();
     setFrameIndex(0);
     setOvertakeBanner(null);
-    const startTime = performance.now();
+
     let lastNotified = 0;
     let rafId = 0;
 
     const tick = (now: number) => {
-      const elapsed = now - startTime;
+      const elapsed = now - raceStartMsRef.current;
       let nextIdx = 0;
       while (nextIdx < lastIndex && timeline[nextIdx + 1].atMs <= elapsed) {
         nextIdx += 1;
@@ -194,6 +198,7 @@ export function BubbleClashStage({
       if (nextIdx < lastIndex) {
         rafId = window.requestAnimationFrame(tick);
       } else {
+        isFinalRef.current = true;
         onFinishedRef.current?.();
       }
     };
@@ -202,9 +207,9 @@ export function BubbleClashStage({
     return () => window.cancelAnimationFrame(rafId);
   }, [localAnimate, animationKey, replayNonce, lastIndex, timeline]);
 
-  // Skip animation when external skipSignal increments
   useEffect(() => {
     if (skipSignal > 0 && frameIndex < lastIndex) {
+      isFinalRef.current = true;
       setFrameIndex(lastIndex);
       onFinishedRef.current?.();
     }
@@ -212,8 +217,10 @@ export function BubbleClashStage({
 
   const currentFrame = timeline[Math.min(frameIndex, lastIndex)];
   const isFinished = frameIndex >= lastIndex;
+  isFinalRef.current = isFinished;
 
-  const ranked = useMemo(
+  // ALL participants enter the pool together (no 8/10 cap!)
+  const allItems = useMemo(
     () =>
       rankOptions(
         round,
@@ -232,70 +239,67 @@ export function BubbleClashStage({
     ]
   );
 
-  // Overflow protection: <= 12 all clash; > 12 Top 10 clash + bench row
-  const { activeItems, benchItems, isOverflow } = useMemo(() => {
-    if (ranked.length <= BUBBLE_STAGE_OVERFLOW_THRESHOLD) {
-      return {
-        activeItems: ranked,
-        benchItems: [] as RankedOptionResult[],
-        isOverflow: false,
-      };
-    }
-    const sorted = [...ranked].sort((a, b) => b.votes - a.votes);
-    return {
-      activeItems: sorted.slice(0, BUBBLE_STAGE_TOP_LIMIT),
-      benchItems: sorted.slice(BUBBLE_STAGE_TOP_LIMIT),
-      isOverflow: true,
-    };
-  }, [ranked]);
+  candidateIdsRef.current = useMemo(
+    () => allItems.map((i) => i.optionId),
+    [allItems]
+  );
 
   const baseDiameter = computeBaseDiameter(
     stageSize.width,
     stageSize.height,
+    allItems.length,
     isCompact
   );
   const baseRadius = baseDiameter / 2;
+  const isCrowdedPool = allItems.length >= 14;
 
-  // Sync physics bodies with activeItems & trigger shockwaves on vote surges / overtakes
+  // Sync physics body list & trigger overtake/surge shockwaves
   useEffect(() => {
     const { width, height } = stageSize;
     const cx = width / 2;
     const cy = height / 2;
     const existingMap = new Map(bodiesRef.current.map((b) => [b.id, b]));
-    const count = Math.max(activeItems.length, 1);
+    const count = Math.max(allItems.length, 1);
 
-    const nextBodies: BubbleBody[] = activeItems.map((item, idx) => {
+    const liveMax = Math.max(...allItems.map((i) => i.votes), 0);
+    const liveMin = Math.min(...allItems.map((i) => i.votes), liveMax);
+
+    const nextBodies: BubbleBody[] = allItems.map((item, idx) => {
       const isLeader = item.rank === 1 && item.votes > 0;
       const targetScale = computeBubbleTargetScale({
         votes: item.votes,
-        scaleMax: finalMaxVotes,
+        liveMax,
+        liveMin,
         isFinalChampion: isFinished && isLeader,
         compact: isCompact,
       });
-      const ratio = Math.min(1, item.votes / Math.max(finalMaxVotes, 1));
+      const ratio = liveMax > 0 ? Math.min(1, item.votes / liveMax) : 0;
       const prev = existingMap.get(item.optionId);
 
       if (prev) {
         prev.baseRadius = baseRadius;
-        prev.targetScale = targetScale;
         prev.votes = item.votes;
         prev.ratio = ratio;
         prev.isLeader = isLeader;
+        if (isFinished) {
+          prev.targetScale = targetScale;
+        }
         return prev;
       }
 
-      // Spawn new bubble along a balanced ring around center
-      const angle = (idx / count) * Math.PI * 2 - Math.PI / 2;
-      const ringRadius = Math.min(width, height) * 0.28;
+      // Spawn bubbles along concentric golden-angle spiral so even 25+ start cleanly separated
+      const goldenAngle = idx * 2.3999632;
+      const maxRing = Math.min(width, height) * 0.34;
+      const ringRadius = Math.sqrt((idx + 0.5) / count) * maxRing;
       return {
         id: item.optionId,
-        x: cx + Math.cos(angle) * ringRadius,
-        y: cy + Math.sin(angle) * ringRadius,
-        vx: (Math.random() - 0.5) * 40,
-        vy: (Math.random() - 0.5) * 40,
+        x: cx + Math.cos(goldenAngle) * ringRadius,
+        y: cy + Math.sin(goldenAngle) * ringRadius,
+        vx: (Math.random() - 0.5) * 30,
+        vy: (Math.random() - 0.5) * 30,
         baseRadius,
         targetScale,
-        visualScale: 0.55,
+        visualScale: 0.72,
         scaleVel: 0,
         votes: item.votes,
         ratio,
@@ -305,18 +309,17 @@ export function BubbleClashStage({
 
     bodiesRef.current = nextBodies;
 
-    // Trigger knockback shockwaves for newly boosted bubbles
-    if (localAnimate && currentFrame.boostedIds.length > 0) {
+    if (localAnimate && currentFrame.boostedIds.length > 0 && !isFinished) {
       const boosted = new Set(currentFrame.boostedIds);
       setShockwaveIds(boosted);
 
-      const strength = currentFrame.leaderChanged ? 460 : 250;
+      const strength = currentFrame.leaderChanged ? 380 : 180;
       currentFrame.boostedIds.forEach((id) => {
         applyBubbleShockwave(nextBodies, id, strength);
       });
 
       if (currentFrame.leaderChanged && currentFrame.leaderId) {
-        const newLeader = activeItems.find(
+        const newLeader = allItems.find(
           (i) => i.optionId === currentFrame.leaderId
         );
         if (newLeader) {
@@ -325,21 +328,19 @@ export function BubbleClashStage({
         }
       }
 
-      const timer = window.setTimeout(() => setShockwaveIds(new Set()), 550);
+      const timer = window.setTimeout(() => setShockwaveIds(new Set()), 520);
       return () => window.clearTimeout(timer);
     }
 
-    // Final celebration shockwave pushing runners-up gracefully around the champion
     if (isFinished) {
-      const champ = activeItems.find((i) => i.rank === 1 && i.votes > 0);
+      const champ = allItems.find((i) => i.rank === 1 && i.votes > 0);
       if (champ) {
         applyBubbleShockwave(nextBodies, champ.optionId, 340);
       }
     }
   }, [
-    activeItems,
+    allItems,
     baseRadius,
-    finalMaxVotes,
     isFinished,
     isCompact,
     stageSize.width,
@@ -348,7 +349,7 @@ export function BubbleClashStage({
     localAnimate,
   ]);
 
-  // 60fps GPU Physics Loop (mutates DOM transform directly -> zero React re-renders per frame!)
+  // 60fps Continuous Interpolation + GPU Physics Loop
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -358,20 +359,59 @@ export function BubbleClashStage({
       lastTime = now;
 
       const bodies = bodiesRef.current;
-      stepBubblePhysics(
+      const isFinalNow = isFinalRef.current;
+
+      // Continuously interpolate smooth vote counts so bubbles smoothly inflate AND deflate!
+      if (!isFinalNow && bodies.length > 0) {
+        const elapsed = now - raceStartMsRef.current;
+        const smoothCounts = interpolateRaceCounts(
+          timelineRef.current,
+          elapsed,
+          candidateIdsRef.current
+        );
+
+        let liveMax = 0;
+        let liveMin = Number.POSITIVE_INFINITY;
+        for (const b of bodies) {
+          const v = smoothCounts[b.id] ?? 0;
+          if (v > liveMax) liveMax = v;
+          if (v < liveMin) liveMin = v;
+        }
+        if (!Number.isFinite(liveMin)) liveMin = 0;
+
+        for (const b of bodies) {
+          const v = smoothCounts[b.id] ?? 0;
+          const isLeaderNow = liveMax > 0.01 && v >= liveMax - 0.001;
+          b.ratio = liveMax > 0.01 ? Math.min(1, v / liveMax) : 0;
+          b.isLeader = isLeaderNow;
+          b.targetScale = computeBubbleTargetScale({
+            votes: v,
+            liveMax,
+            liveMin,
+            isFinalChampion: false,
+            compact: isCompact,
+          });
+        }
+      }
+
+      const fitFactor = stepBubblePhysics(
         bodies,
         stageSize.width,
         stageSize.height,
         dtSec,
-        reducedMotionRef.current
+        {
+          isFinal: isFinalNow,
+          reducedMotion: reducedMotionRef.current,
+        }
       );
 
       for (const b of bodies) {
         const el = nodeRefs.current.get(b.id);
         if (!el) continue;
+        const renderScale = b.visualScale * fitFactor;
         const tx = b.x - b.baseRadius;
         const ty = b.y - b.baseRadius;
-        el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${b.visualScale.toFixed(3)})`;
+        el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${renderScale.toFixed(3)})`;
       }
 
       rafId = window.requestAnimationFrame(loop);
@@ -379,21 +419,25 @@ export function BubbleClashStage({
 
     rafId = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [stageSize.width, stageSize.height]);
+  }, [stageSize.width, stageSize.height, isCompact]);
 
   const avatarSrcOf = (item: RankedOptionResult) =>
     resolveAvatarUrl(item.avatarKey ?? item.name, participantAvatars);
 
   const handleReplay = () => {
     setOvertakeBanner(null);
+    isFinalRef.current = false;
     setLocalAnimate(true);
     setReplayNonce((n) => n + 1);
   };
 
   const handleJumpFinal = () => {
+    isFinalRef.current = true;
     setFrameIndex(lastIndex);
     onFinishedRef.current?.();
   };
+
+  const maxLiveVotes = Math.max(...allItems.map((i) => i.votes), 1);
 
   return (
     <div className="glass-card p-3.5 md:p-5 flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
@@ -403,18 +447,13 @@ export function BubbleClashStage({
           {!isFinished ? (
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--tone-coral-text)]">
               <Flame className="w-4 h-4 animate-pulse" />
-              泡泡大亂鬥・搶奪 C 位中！（{currentFrame.openedVotes} /{' '}
-              {currentFrame.totalVotes} 票）
+              全員 {allItems.length} 人泡泡大亂鬥・搶奪 C 位中！（
+              {currentFrame.openedVotes} / {currentFrame.totalVotes} 票）
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--tone-amber-text)]">
               <Sparkles className="w-4 h-4" />
-              C 位霸主誕生！
-            </span>
-          )}
-          {isOverflow && (
-            <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
-              （前 {BUBBLE_STAGE_TOP_LIMIT} 名進場亂鬥）
+              C 位霸主誕生！（全員 {allItems.length} 人）
             </span>
           )}
         </div>
@@ -450,10 +489,10 @@ export function BubbleClashStage({
         </div>
       </div>
 
-      {/* 2D Physics Collision Stage */}
+      {/* Full-Pool 2D Physics Collision Stage (zero clipping, all candidates inside!) */}
       <div
         ref={stageRef}
-        className="relative flex-1 min-h-[300px] sm:min-h-[360px] w-full rounded-2xl bg-[var(--bg-well)] border-[length:var(--border-width)] border-[var(--border-subtle)] overflow-hidden"
+        className="relative flex-1 min-h-[320px] sm:min-h-[380px] w-full rounded-2xl bg-[var(--bg-well)] border-[length:var(--border-width)] border-[var(--border-subtle)] overflow-hidden"
       >
         {/* Subtle Center C-Spot Target Ring */}
         <div
@@ -480,15 +519,15 @@ export function BubbleClashStage({
           </div>
         )}
 
-        {/* Physics-Driven Floating Avatar Bubbles */}
-        {activeItems.map((item) => {
+        {/* Physics-Driven Floating Avatar Bubbles (ALL participants!) */}
+        {allItems.map((item) => {
           const isLeader = item.rank === 1 && item.votes > 0;
           const isSurging = shockwaveIds.has(item.optionId);
           const zIndex = isLeader
-            ? 30
+            ? 35
             : isSurging
               ? 25
-              : 10 + Math.min(10, Math.round((item.votes / finalMaxVotes) * 10));
+              : 10 + Math.min(12, Math.round((item.votes / maxLiveVotes) * 12));
 
           return (
             <div
@@ -548,17 +587,25 @@ export function BubbleClashStage({
                 <ParticipantAvatar
                   name={item.avatarKey ?? item.name}
                   src={avatarSrcOf(item)}
-                  className="!w-full !h-full !text-xl"
+                  className={`!w-full !h-full ${
+                    isCrowdedPool ? '!text-base' : '!text-xl'
+                  }`}
                 />
               </div>
 
               {/* High-Contrast Name + Live Votes Pill anchored cleanly at bottom rim */}
-              <div className="pointer-events-none absolute -bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full glass-pill whitespace-nowrap shadow-sm max-w-[140px]">
-                <span className="text-[10px] font-bold text-[var(--text-strong)] truncate max-w-[78px]">
+              <div
+                className={`pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full glass-pill whitespace-nowrap shadow-sm ${
+                  isCrowdedPool
+                    ? 'px-1.5 py-0.5 text-[9px] max-w-[110px]'
+                    : 'px-2 py-0.5 text-[10px] max-w-[140px]'
+                }`}
+              >
+                <span className="font-bold text-[var(--text-strong)] truncate max-w-[68px]">
                   {item.name}
                 </span>
                 <span
-                  className={`font-mono tabular-nums text-[10px] font-extrabold ${
+                  className={`font-mono tabular-nums font-extrabold ${
                     isLeader ? tokens.text : 'text-[var(--text-secondary)]'
                   }`}
                 >
@@ -569,35 +616,6 @@ export function BubbleClashStage({
           );
         })}
       </div>
-
-      {/* Overflow Bench Row (> 12 candidates) */}
-      {benchItems.length > 0 && (
-        <div className="pt-1.5 border-t border-[var(--border-subtle)] shrink-0">
-          <div className="flex flex-wrap gap-1.5">
-            {benchItems.map((item) => (
-              <div
-                key={item.optionId}
-                className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full glass-pill text-[11px] tabular-nums"
-              >
-                <ParticipantAvatar
-                  name={item.avatarKey ?? item.name}
-                  src={avatarSrcOf(item)}
-                  size="xs"
-                />
-                <span className="font-mono text-[var(--text-muted)] text-[10px]">
-                  #{item.rank}
-                </span>
-                <span className="text-[var(--text-primary)] font-medium max-w-[96px] truncate">
-                  {item.name}
-                </span>
-                <span className="font-mono font-bold text-[var(--text-secondary)]">
-                  {item.votes}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

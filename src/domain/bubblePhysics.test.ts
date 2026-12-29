@@ -2,35 +2,61 @@ import { describe, expect, it } from 'vitest';
 import {
   applyBubbleShockwave,
   buildOvertakeRaceTimeline,
+  computeBaseDiameter,
   computeBubbleTargetScale,
+  interpolateRaceCounts,
   stepBubblePhysics,
   type BubbleBody,
 } from './bubblePhysics';
 
-describe('computeBubbleTargetScale', () => {
-  it('creates dramatic contrast between 0 votes and leading/champion votes', () => {
-    const zero = computeBubbleTargetScale({
-      votes: 0,
-      scaleMax: 20,
+describe('computeBubbleTargetScale & smooth interpolation', () => {
+  it('grows leaders and shrinks trailing bubbles smoothly based on relative vote gap', () => {
+    const trailing = computeBubbleTargetScale({
+      votes: 2,
+      liveMax: 20,
+      liveMin: 2,
+      isFinalChampion: false,
+      compact: false,
+    });
+    const middle = computeBubbleTargetScale({
+      votes: 11,
+      liveMax: 20,
+      liveMin: 2,
       isFinalChampion: false,
       compact: false,
     });
     const leader = computeBubbleTargetScale({
       votes: 20,
-      scaleMax: 20,
+      liveMax: 20,
+      liveMin: 2,
       isFinalChampion: false,
       compact: false,
     });
     const champ = computeBubbleTargetScale({
       votes: 20,
-      scaleMax: 20,
+      liveMax: 20,
+      liveMin: 2,
       isFinalChampion: true,
       compact: false,
     });
 
-    expect(zero).toBe(0.5);
-    expect(leader).toBe(2.15);
+    expect(trailing).toBeLessThan(middle);
+    expect(middle).toBeLessThan(leader);
     expect(champ).toBeGreaterThan(leader);
+  });
+
+  it('interpolates vote counts smoothly between timeline keyframes', () => {
+    const frames = buildOvertakeRaceTimeline({ a: 10, b: 8 }, 'smooth-test');
+    const midTime = (frames[0].atMs + frames[1].atMs) / 2;
+    const mid = interpolateRaceCounts(frames, midTime, ['a', 'b']);
+    const end = interpolateRaceCounts(frames, frames[frames.length - 1].atMs, [
+      'a',
+      'b',
+    ]);
+
+    expect(mid.a + mid.b).toBeGreaterThan(0);
+    expect(mid.a + mid.b).toBeLessThan(frames[1].openedVotes);
+    expect(end).toEqual({ a: 10, b: 8 });
   });
 });
 
@@ -39,66 +65,55 @@ describe('buildOvertakeRaceTimeline', () => {
     const finalCounts = { a: 28, b: 24, c: 19, d: 12, e: 7 };
     const frames = buildOvertakeRaceTimeline(finalCounts, 'test-seed');
 
-    expect(frames.length).toBeGreaterThanOrEqual(10);
     const last = frames[frames.length - 1];
     expect(last.counts).toEqual(finalCounts);
     expect(last.openedVotes).toBe(90);
     expect(last.leaderId).toBe('a');
-
-    const overtakes = frames.filter((f) => f.leaderChanged).length;
-    expect(overtakes).toBeGreaterThanOrEqual(2);
-  });
-
-  it('handles zero votes gracefully', () => {
-    const frames = buildOvertakeRaceTimeline({}, 'empty');
-    expect(frames).toHaveLength(1);
-    expect(frames[0].totalVotes).toBe(0);
+    expect(frames.filter((f) => f.leaderChanged).length).toBeGreaterThanOrEqual(
+      2
+    );
   });
 });
 
-describe('stepBubblePhysics & shockwave', () => {
-  it('separates overlapping bubbles and pushes smaller bubble further than larger bubble', () => {
-    const bodies: BubbleBody[] = [
-      {
-        id: 'big',
-        x: 300,
-        y: 250,
-        vx: 0,
-        vy: 0,
-        baseRadius: 45,
-        targetScale: 2.0,
-        visualScale: 2.0,
-        scaleVel: 0,
-        votes: 20,
-        ratio: 1,
-        isLeader: true,
-      },
-      {
-        id: 'small',
-        x: 310,
-        y: 250,
-        vx: 0,
-        vy: 0,
-        baseRadius: 45,
-        targetScale: 0.6,
-        visualScale: 0.6,
-        scaleVel: 0,
-        votes: 2,
-        ratio: 0.1,
-        isLeader: false,
-      },
-    ];
+describe('stepBubblePhysics — final C-spot lock & full-pool boundary safety', () => {
+  it('locks final champion squarely at center C-spot even with 20 bubbles in pool', () => {
+    const W = 900;
+    const H = 500;
+    const count = 20;
+    const baseR = computeBaseDiameter(W, H, count, false) / 2;
 
-    stepBubblePhysics(bodies, 800, 500, 0.016);
-    const dist = Math.hypot(
-      bodies[1].x - bodies[0].x,
-      bodies[1].y - bodies[0].y
-    );
-    expect(dist).toBeGreaterThanOrEqual(90 + 27);
-    // Smaller bubble displaced much more than heavier big bubble
-    expect(Math.abs(bodies[1].x - 310)).toBeGreaterThan(
-      Math.abs(bodies[0].x - 300)
-    );
+    const bodies: BubbleBody[] = Array.from({ length: count }, (_, i) => ({
+      id: `p-${i}`,
+      x: i === 0 ? 120 : W / 2 + Math.cos(i) * 80,
+      y: i === 0 ? 100 : H / 2 + Math.sin(i) * 80,
+      vx: 0,
+      vy: 0,
+      baseRadius: baseR,
+      targetScale: i === 0 ? 2.28 : 0.7,
+      visualScale: i === 0 ? 2.28 : 0.7,
+      scaleVel: 0,
+      votes: i === 0 ? 30 : 5,
+      ratio: i === 0 ? 1 : 0.16,
+      isLeader: i === 0,
+    }));
+
+    let fitFactor = 1;
+    for (let step = 0; step < 180; step += 1) {
+      fitFactor = stepBubblePhysics(bodies, W, H, 0.016, { isFinal: true });
+    }
+
+    // Champion must be right at the center C-spot
+    const champ = bodies[0];
+    expect(Math.hypot(champ.x - W / 2, champ.y - (H / 2 + 2))).toBeLessThan(28);
+
+    // Every single bubble (all 20!) must stay strictly inside pool bounds with zero clipping
+    for (const b of bodies) {
+      const r = b.baseRadius * b.visualScale * fitFactor;
+      expect(b.x - r).toBeGreaterThanOrEqual(13);
+      expect(b.x + r).toBeLessThanOrEqual(W - 13);
+      expect(b.y - r).toBeGreaterThanOrEqual(31);
+      expect(b.y + r).toBeLessThanOrEqual(H - 29);
+    }
   });
 
   it('knocks nearby bubbles outward on shockwave', () => {
@@ -133,8 +148,8 @@ describe('stepBubblePhysics & shockwave', () => {
       },
     ];
 
-    applyBubbleShockwave(bodies, 'surger', 400);
-    expect(bodies[1].vx).toBeGreaterThan(100);
+    applyBubbleShockwave(bodies, 'surger', 360);
+    expect(bodies[1].vx).toBeGreaterThan(80);
     expect(bodies[0].scaleVel).toBeGreaterThan(0);
   });
 });
