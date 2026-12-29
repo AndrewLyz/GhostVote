@@ -104,14 +104,25 @@ class AudioEngine {
   }
 
   public async unlock(): Promise<boolean> {
-    if (this.unlocked && this.initialized) return true;
+    if (this.unlocked && this.initialized) {
+      if (Tone.getContext().state !== 'running') {
+        await Tone.start().catch(() => {});
+      }
+      return Tone.getContext().state === 'running';
+    }
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
       try {
-        await Tone.start();
+        // Must invoke Tone.start() synchronously inside the user gesture stack (iOS Safari requirement)
+        const startPromise = Tone.start();
         if (!this.initialized) {
-          await this.buildGraph();
+          this.buildGraphSync();
+        }
+        await startPromise;
+        const rawCtx = Tone.getContext().rawContext as AudioContext;
+        if (rawCtx && rawCtx.state === 'suspended') {
+          await rawCtx.resume();
         }
         this.unlocked = Tone.getContext().state === 'running';
         this.notifyUnlock();
@@ -126,7 +137,7 @@ class AudioEngine {
     return this.initPromise;
   }
 
-  private async buildGraph(): Promise<void> {
+  private buildGraphSync(): void {
     const reduced = prefersReducedMotion();
 
     // 1. Master Output Bus: Compressor -> Limiter(-1 dB) -> Destination
@@ -139,21 +150,32 @@ class AudioEngine {
     }).connect(limiter);
     const masterGain = new Tone.Gain(0.95).connect(compressor);
 
-    // 2. Spatial FX: Pre-warmed Reverb + PingPongDelay
-    const reverb = new Tone.Reverb({
-      decay: reduced ? 0.55 : 1.45,
-      preDelay: 0.015,
-      wet: 1,
-    });
-    await reverb.generate();
+    // 2. Spatial FX: Non-blocking Reverb + PingPongDelay (never blocks iOS Safari unlock!)
+    const reverbReturn = new Tone.Gain(reduced ? 0.12 : 0.28).connect(masterGain);
+    const reverbInput = new Tone.Gain(1);
+    try {
+      const reverb = new Tone.Reverb({
+        decay: reduced ? 0.55 : 1.35,
+        preDelay: 0.015,
+        wet: 1,
+      });
+      reverbInput.connect(reverb);
+      void reverb
+        .generate()
+        .then(() => {
+          reverb.connect(reverbReturn);
+        })
+        .catch(() => {
+          // Graceful dry fallback if OfflineAudioContext is restricted on mobile Safari
+        });
+    } catch {
+      // Ignore reverb init failure on restricted mobile browsers
+    }
 
-    const reverbReturn = new Tone.Gain(reduced ? 0.12 : 0.3).connect(masterGain);
-    reverb.connect(reverbReturn);
-
-    const delayReturn = new Tone.Gain(reduced ? 0.0 : 0.2).connect(masterGain);
+    const delayReturn = new Tone.Gain(reduced ? 0.0 : 0.18).connect(masterGain);
     const pingPongDelay = new Tone.PingPongDelay({
       delayTime: '8n',
-      feedback: 0.24,
+      feedback: 0.22,
       wet: 1,
     }).connect(delayReturn);
 
@@ -169,18 +191,18 @@ class AudioEngine {
     const sfxLimiter = new Tone.Limiter(-6).connect(sfxWarmth);
 
     const sfxBus = new Tone.Gain(0.82).connect(sfxLimiter);
-    const sfxReverbSend = new Tone.Gain(reduced ? 0.08 : 0.22).connect(reverb);
+    const sfxReverbSend = new Tone.Gain(reduced ? 0.08 : 0.22).connect(reverbInput);
     sfxBus.connect(sfxReverbSend);
 
     const sfxLushBus = new Tone.Gain(0.8).connect(sfxLimiter);
-    const sfxLushReverb = new Tone.Gain(reduced ? 0.14 : 0.36).connect(reverb);
+    const sfxLushReverb = new Tone.Gain(reduced ? 0.14 : 0.36).connect(reverbInput);
     const sfxLushDelay = new Tone.Gain(reduced ? 0.0 : 0.24).connect(pingPongDelay);
     sfxLushBus.connect(sfxLushReverb);
     sfxLushBus.connect(sfxLushDelay);
 
     // Real MP3 SFX bus (direct + tiny room cohesion)
     const sfxSampleBus = new Tone.Gain(0.95).connect(sfxLimiter);
-    const sfxSampleReverb = new Tone.Gain(reduced ? 0.0 : 0.1).connect(reverb);
+    const sfxSampleReverb = new Tone.Gain(reduced ? 0.0 : 0.1).connect(reverbInput);
     sfxSampleBus.connect(sfxSampleReverb);
 
     // 4. BGM Bus (Ducking Gain controls BOTH real MP3 BGM and Tone.js synth BGM)
@@ -192,7 +214,7 @@ class AudioEngine {
       frequency: 6200,
       Q: 0.7,
     }).connect(bgmDuckGain);
-    const bgmReverbSend = new Tone.Gain(reduced ? 0.06 : 0.16).connect(reverb);
+    const bgmReverbSend = new Tone.Gain(reduced ? 0.06 : 0.16).connect(reverbInput);
     bgmDuckGain.connect(bgmReverbSend);
 
     const bgmBus = new Tone.Gain(1).connect(bgmWarmth);
@@ -536,16 +558,16 @@ class AudioEngine {
     const handleGesture = () => {
       this.unlock().then((ok) => {
         if (ok) {
-          window.removeEventListener('pointerdown', handleGesture, true);
+          window.removeEventListener('click', handleGesture, true);
+          window.removeEventListener('touchend', handleGesture, true);
           window.removeEventListener('keydown', handleGesture, true);
-          window.removeEventListener('touchstart', handleGesture, true);
         }
       });
     };
 
-    window.addEventListener('pointerdown', handleGesture, true);
+    window.addEventListener('click', handleGesture, true);
+    window.addEventListener('touchend', handleGesture, true);
     window.addEventListener('keydown', handleGesture, true);
-    window.addEventListener('touchstart', handleGesture, true);
   }
 
   private bindVisibilityHandler(): void {

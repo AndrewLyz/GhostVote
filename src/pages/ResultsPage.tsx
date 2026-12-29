@@ -359,8 +359,8 @@ export function ResultsPage() {
     >
       <ThemeAmbientBackdrop theme={activeTheme} density="projector" />
 
-      {/* Compact Top Bar */}
-      <header className="relative z-10 flex items-center justify-between gap-4 pb-3.5 border-b-[length:var(--border-width)] border-[var(--border-subtle)] shrink-0">
+      {/* Compact Top Bar — z-30 so volume popover cleanly floats above <main> (z-10) */}
+      <header className="relative z-30 flex items-center justify-between gap-4 pb-3.5 border-b-[length:var(--border-width)] border-[var(--border-subtle)] shrink-0">
         <div className="min-w-0 flex items-baseline gap-3">
           <p className="text-[10px] uppercase tracking-[0.26em] text-[var(--text-muted)] shrink-0 hidden sm:block font-semibold">
             GhostVote
@@ -433,7 +433,7 @@ export function ResultsPage() {
             </button>
 
             {volumeOpen && (
-              <div className="absolute right-0 mt-2 w-60 glass-card p-4 space-y-3.5 z-30 animate-card-reveal">
+              <div className="absolute right-0 mt-2 w-64 glass-card p-4 space-y-3.5 z-50 animate-card-reveal shadow-2xl">
                 <p className="text-xs font-bold text-[var(--text-strong)]">
                   本機音量調整
                 </p>

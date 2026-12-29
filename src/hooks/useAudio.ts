@@ -171,8 +171,11 @@ export function useAudio({
   }, [scope]);
 
   const unlockAudio = useCallback(async () => {
-    await audioEngine.unlock();
-  }, []);
+    const ok = await audioEngine.unlock();
+    if (ok && effective.sfxEnabled) {
+      playOptionTap(theme, true);
+    }
+  }, [effective.sfxEnabled, theme]);
 
   const toggleSfx = useCallback(async () => {
     const nextVal = !effective.sfxEnabled;
