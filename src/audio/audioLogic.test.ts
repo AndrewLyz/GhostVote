@@ -1,49 +1,109 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEffectiveAudio } from './audioPrefs';
+import {
+  DEFAULT_BGM_VOLUME,
+  DEFAULT_SFX_VOLUME,
+  resolveEffectiveAudio,
+} from './audioPrefs';
+import {
+  buildAudioUrl,
+  getBgmCandidatePath,
+  getSfxCandidatePaths,
+} from './audioManifest';
 import { getBgmSpec } from './musicPresets';
 import { getNextPentatonicPitch } from './soundPresets';
 
+const EMPTY_PREFS = {
+  sfxOverride: null,
+  bgmOverride: null,
+  sfxVolumeOverride: null,
+  bgmVolumeOverride: null,
+};
+
 describe('resolveEffectiveAudio', () => {
   it('defaults voter scope to muted SFX and always-off BGM', () => {
-    expect(
-      resolveEffectiveAudio('voter', { sfxOverride: null, bgmOverride: null })
-    ).toEqual({
+    expect(resolveEffectiveAudio('voter', EMPTY_PREFS)).toEqual({
       sfxEnabled: false,
       bgmEnabled: false,
+      sfxVolume: DEFAULT_SFX_VOLUME,
+      bgmVolume: 0,
     });
 
     expect(
-      resolveEffectiveAudio('voter', { sfxOverride: true, bgmOverride: true })
+      resolveEffectiveAudio('voter', {
+        ...EMPTY_PREFS,
+        sfxOverride: true,
+        bgmOverride: true,
+      })
     ).toEqual({
       sfxEnabled: true,
       bgmEnabled: false,
+      sfxVolume: DEFAULT_SFX_VOLUME,
+      bgmVolume: 0,
     });
   });
 
-  it('uses remote host flags on projector when no local override is set', () => {
+  it('uses remote host flags and volume on projector when no local override is set', () => {
     expect(
-      resolveEffectiveAudio(
-        'projector',
-        { sfxOverride: null, bgmOverride: null },
-        { sfxEnabled: true, bgmEnabled: false }
-      )
+      resolveEffectiveAudio('projector', EMPTY_PREFS, {
+        sfxEnabled: true,
+        bgmEnabled: true,
+        sfxVolume: 90,
+        bgmVolume: 35,
+      })
     ).toEqual({
       sfxEnabled: true,
-      bgmEnabled: false,
+      bgmEnabled: true,
+      sfxVolume: 90,
+      bgmVolume: 35,
     });
   });
 
-  it('lets local projector override take precedence over remote flags', () => {
+  it('treats 0% volume as muted and lets local overrides take precedence', () => {
     expect(
       resolveEffectiveAudio(
         'projector',
-        { sfxOverride: false, bgmOverride: true },
-        { sfxEnabled: true, bgmEnabled: false }
+        {
+          sfxOverride: true,
+          bgmOverride: true,
+          sfxVolumeOverride: 0,
+          bgmVolumeOverride: 45,
+        },
+        { sfxEnabled: true, bgmEnabled: false, sfxVolume: 80, bgmVolume: 60 }
       )
     ).toEqual({
       sfxEnabled: false,
       bgmEnabled: true,
+      sfxVolume: 0,
+      bgmVolume: 45,
     });
+
+    expect(resolveEffectiveAudio('projector', EMPTY_PREFS)).toEqual({
+      sfxEnabled: true,
+      bgmEnabled: true,
+      sfxVolume: DEFAULT_SFX_VOLUME,
+      bgmVolume: DEFAULT_BGM_VOLUME,
+    });
+  });
+});
+
+describe('audioManifest subpath & fallback resolution', () => {
+  it('combines GitHub Pages BASE_URL cleanly without double slashes', () => {
+    expect(buildAudioUrl('audio/party/bgm.mp3', '/GhostVote/')).toBe(
+      '/GhostVote/audio/party/bgm.mp3'
+    );
+    expect(buildAudioUrl('/audio/common/reveal.mp3', '/GhostVote')).toBe(
+      '/GhostVote/audio/common/reveal.mp3'
+    );
+  });
+
+  it('resolves theme-specific SFX first, then common fallback', () => {
+    expect(getSfxCandidatePaths('party', 'reveal', '/GhostVote/')).toEqual([
+      '/GhostVote/audio/party/reveal.mp3',
+      '/GhostVote/audio/common/reveal.mp3',
+    ]);
+    expect(getBgmCandidatePath('neon', '/GhostVote/')).toBe(
+      '/GhostVote/audio/neon/bgm.mp3'
+    );
   });
 });
 

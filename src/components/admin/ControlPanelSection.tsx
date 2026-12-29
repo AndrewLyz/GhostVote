@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -40,6 +40,8 @@ type ControlPatch = Partial<
     | 'theme'
     | 'audioSfxEnabled'
     | 'audioBgmEnabled'
+    | 'audioSfxVolume'
+    | 'audioBgmVolume'
     | 'phase'
     | 'currentRoundIndex'
     | 'revealMode'
@@ -127,7 +129,34 @@ export function ControlPanelSection({
 
   const remoteSfxEnabled = settings.audioSfxEnabled ?? true;
   const remoteBgmEnabled = settings.audioBgmEnabled ?? true;
+  const remoteSfxVolume = settings.audioSfxVolume ?? 80;
+  const remoteBgmVolume = settings.audioBgmVolume ?? 60;
   const allMuted = !remoteSfxEnabled && !remoteBgmEnabled;
+
+  const [draftSfxVol, setDraftSfxVol] = useState<number>(remoteSfxVolume);
+  const [draftBgmVol, setDraftBgmVol] = useState<number>(remoteBgmVolume);
+
+  useEffect(() => {
+    setDraftSfxVol(remoteSfxVolume);
+  }, [remoteSfxVolume]);
+
+  useEffect(() => {
+    setDraftBgmVol(remoteBgmVolume);
+  }, [remoteBgmVolume]);
+
+  const commitSfxVolume = (vol: number) => {
+    void runAction({
+      audioSfxVolume: vol,
+      audioSfxEnabled: vol > 0,
+    });
+  };
+
+  const commitBgmVolume = (vol: number) => {
+    void runAction({
+      audioBgmVolume: vol,
+      audioBgmEnabled: vol > 0,
+    });
+  };
 
   return (
     <section className="space-y-6 animate-stage-enter">
@@ -229,6 +258,59 @@ export function ControlPanelSection({
               {allMuted ? '恢復聲音' : '一鍵靜音'}
             </p>
           </button>
+        </div>
+
+        {/* Remote SFX & BGM Volume Sliders */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-white/[0.06]">
+          <label className="space-y-1.5 block">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#A5A29A] flex items-center gap-1.5">
+                <Volume2 className="w-3.5 h-3.5 text-[#92BD9A]" />
+                互動音效音量
+              </span>
+              <span className="font-mono tabular-nums text-[#F6F5F0] font-medium">
+                {draftSfxVol}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              disabled={busy}
+              value={draftSfxVol}
+              onChange={(e) => setDraftSfxVol(Number(e.target.value))}
+              onPointerUp={() => commitSfxVolume(draftSfxVol)}
+              onTouchEnd={() => commitSfxVolume(draftSfxVol)}
+              onKeyUp={() => commitSfxVolume(draftSfxVol)}
+              className="w-full accent-[#74A07D] cursor-pointer h-1.5 bg-white/10 rounded-lg"
+            />
+          </label>
+
+          <label className="space-y-1.5 block">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#A5A29A] flex items-center gap-1.5">
+                <Music className="w-3.5 h-3.5 text-[#E3B873]" />
+                主題 BGM 音量
+              </span>
+              <span className="font-mono tabular-nums text-[#F6F5F0] font-medium">
+                {draftBgmVol}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              disabled={busy}
+              value={draftBgmVol}
+              onChange={(e) => setDraftBgmVol(Number(e.target.value))}
+              onPointerUp={() => commitBgmVolume(draftBgmVol)}
+              onTouchEnd={() => commitBgmVolume(draftBgmVol)}
+              onKeyUp={() => commitBgmVolume(draftBgmVol)}
+              className="w-full accent-[#D4A459] cursor-pointer h-1.5 bg-white/10 rounded-lg"
+            />
+          </label>
         </div>
       </div>
 

@@ -40,29 +40,64 @@ const STEPS_8_BARS = Array.from({ length: 128 }, (_, i) => i);
 class BgmPlayer {
   private sequence: Tone.Sequence<number> | null = null;
   private isPlaying = false;
+  private usingSample = false;
   private theme: EventTheme = 'minimal';
   private phase: Phase = 'voting';
+  private startRequestSeq = 0;
   private unsubVisibility: (() => void) | null = null;
 
   public start(theme: EventTheme, phase: Phase): void {
+    const themeChanged = this.theme !== theme;
     this.theme = theme;
     this.phase = phase;
 
     if (!audioEngine.isUnlocked()) return;
-    const inst = audioEngine.getBgmInstruments();
-    if (!inst) return;
-
     this.applyThemeVoicing(theme, phase);
 
-    if (this.isPlaying && this.sequence) {
+    if (this.isPlaying && !themeChanged) {
       return;
     }
+
+    this.isPlaying = true;
+    const reqId = ++this.startRequestSeq;
+
+    if (!this.unsubVisibility) {
+      this.unsubVisibility = audioEngine.subscribeVisibility((visible) => {
+        if (visible && this.isPlaying && audioEngine.isUnlocked()) {
+          if (this.usingSample) {
+            void audioEngine.startSampleBgm(this.theme);
+          } else {
+            Tone.getTransport().start();
+          }
+        }
+      });
+    }
+
+    // Try real MP3 BGM first; seamlessly fall back to Tone.js 4-track synth BGM if missing
+    void audioEngine.startSampleBgm(theme).then((startedSample) => {
+      if (reqId !== this.startRequestSeq || !this.isPlaying) {
+        if (startedSample) audioEngine.stopSampleBgm();
+        return;
+      }
+      if (startedSample) {
+        this.usingSample = true;
+        this.stopSynthTransport();
+        return;
+      }
+      this.usingSample = false;
+      this.startSynthSequence();
+    });
+  }
+
+  private startSynthSequence(): void {
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
 
     this.disposeSequence();
 
     this.sequence = new Tone.Sequence<number>(
       (time, step) => {
-        if (!this.isPlaying) return;
+        if (!this.isPlaying || this.usingSample) return;
         this.scheduleStep(step, time);
       },
       STEPS_8_BARS,
@@ -74,26 +109,9 @@ class BgmPlayer {
     transport.position = 0;
     this.sequence.start(0);
     transport.start();
-    this.isPlaying = true;
-
-    if (!this.unsubVisibility) {
-      this.unsubVisibility = audioEngine.subscribeVisibility((visible) => {
-        if (visible && this.isPlaying && audioEngine.isUnlocked()) {
-          Tone.getTransport().start();
-        }
-      });
-    }
   }
 
-  public update(theme: EventTheme, phase: Phase): void {
-    this.theme = theme;
-    this.phase = phase;
-    if (!audioEngine.isUnlocked()) return;
-    this.applyThemeVoicing(theme, phase);
-  }
-
-  public stop(): void {
-    this.isPlaying = false;
+  private stopSynthTransport(): void {
     this.disposeSequence();
     try {
       const transport = Tone.getTransport();
@@ -103,6 +121,26 @@ class BgmPlayer {
       // Ignore if AudioContext not yet created
     }
     audioEngine.resetSidechain();
+  }
+
+  public update(theme: EventTheme, phase: Phase): void {
+    const themeChanged = this.theme !== theme;
+    this.theme = theme;
+    this.phase = phase;
+    if (!audioEngine.isUnlocked()) return;
+    this.applyThemeVoicing(theme, phase);
+
+    if (this.isPlaying && themeChanged) {
+      this.start(theme, phase);
+    }
+  }
+
+  public stop(): void {
+    this.startRequestSeq += 1;
+    this.isPlaying = false;
+    this.usingSample = false;
+    audioEngine.stopSampleBgm();
+    this.stopSynthTransport();
   }
 
   private disposeSequence(): void {

@@ -77,6 +77,12 @@ export function buildNewEventSettings(
     ...(typeof cloneFrom.audioBgmEnabled === 'boolean'
       ? { audioBgmEnabled: cloneFrom.audioBgmEnabled }
       : {}),
+    ...(typeof cloneFrom.audioSfxVolume === 'number'
+      ? { audioSfxVolume: cloneFrom.audioSfxVolume }
+      : {}),
+    ...(typeof cloneFrom.audioBgmVolume === 'number'
+      ? { audioBgmVolume: cloneFrom.audioBgmVolume }
+      : {}),
     phase: 'voting',
     currentRoundIndex: 0,
     revealMode: cloneFrom.revealMode,

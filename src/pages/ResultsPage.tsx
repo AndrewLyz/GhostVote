@@ -10,6 +10,7 @@ import {
   Maximize,
   Minimize,
   Music,
+  SlidersHorizontal,
   Sparkles,
   Users,
   Volume2,
@@ -49,9 +50,27 @@ export function ResultsPage() {
     phase: settings?.phase ?? 'voting',
     remoteSfxEnabled: settings?.audioSfxEnabled,
     remoteBgmEnabled: settings?.audioBgmEnabled,
+    remoteSfxVolume: settings?.audioSfxVolume,
+    remoteBgmVolume: settings?.audioBgmVolume,
   });
   const audioRef = useRef(audio);
   audioRef.current = audio;
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!volumeOpen) return;
+    const onOutsideClick = (e: MouseEvent) => {
+      if (
+        volumePopoverRef.current &&
+        !volumePopoverRef.current.contains(e.target as Node)
+      ) {
+        setVolumeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, [volumeOpen]);
 
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
@@ -397,6 +416,74 @@ export function ResultsPage() {
             <Music className="w-4 h-4" />
             <span className="hidden md:inline">BGM</span>
           </button>
+
+          <div ref={volumePopoverRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setVolumeOpen((v) => !v)}
+              aria-label="調整音效與音樂音量"
+              title="調整音量"
+              className={`p-2 rounded-xl glass-pill text-xs font-semibold flex items-center justify-center transition-all active:scale-95 ${
+                volumeOpen
+                  ? 'text-[var(--text-strong)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-strong)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+
+            {volumeOpen && (
+              <div className="absolute right-0 mt-2 w-60 glass-card p-4 space-y-3.5 z-30 animate-card-reveal">
+                <p className="text-xs font-bold text-[var(--text-strong)]">
+                  本機音量調整
+                </p>
+
+                <label className="space-y-1.5 block">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-secondary)] flex items-center gap-1.5 font-medium">
+                      <Volume2 className="w-3.5 h-3.5 text-[var(--tone-sage-text)]" />
+                      互動音效
+                    </span>
+                    <span className="font-mono tabular-nums font-bold text-[var(--text-strong)]">
+                      {audio.sfxEnabled ? `${audio.sfxVolume}%` : '靜音'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={audio.sfxEnabled ? audio.sfxVolume : 0}
+                    onChange={(e) => audio.setSfxVolume(Number(e.target.value))}
+                    onPointerUp={() => void audio.previewSfx()}
+                    onTouchEnd={() => void audio.previewSfx()}
+                    className="w-full accent-[var(--accent-sage)] cursor-pointer h-1.5"
+                  />
+                </label>
+
+                <label className="space-y-1.5 block">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-secondary)] flex items-center gap-1.5 font-medium">
+                      <Music className="w-3.5 h-3.5 text-[var(--tone-amber-text)]" />
+                      主題 BGM
+                    </span>
+                    <span className="font-mono tabular-nums font-bold text-[var(--text-strong)]">
+                      {audio.bgmEnabled ? `${audio.bgmVolume}%` : '靜音'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={audio.bgmEnabled ? audio.bgmVolume : 0}
+                    onChange={(e) => audio.setBgmVolume(Number(e.target.value))}
+                    className="w-full accent-[var(--accent-amber)] cursor-pointer h-1.5"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
 
           {settings.phase === 'revealed' && tallyRunning && (
             <button

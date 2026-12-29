@@ -29,6 +29,11 @@ export function getNextPentatonicPitch(stepIndex: number): number {
  * Tone.PluckSynth / round Tone.Synth cycling through pentatonic notes with organic ±2.5% jitter.
  */
 export function playOptionTap(theme: EventTheme, selected = true): void {
+  const jitter = 0.97 + Math.random() * 0.06;
+  if (audioEngine.playSampleSfx(theme, 'tap', selected ? jitter : 0.88)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
 
@@ -36,7 +41,6 @@ export function playOptionTap(theme: EventTheme, selected = true): void {
   tapCycleIndex += selected ? 1 : -1;
   if (tapCycleIndex < 0) tapCycleIndex = PENTATONIC_TAP_NOTES.length - 1;
 
-  const jitter = 0.975 + Math.random() * 0.05;
   const freq = (selected ? baseFreq : baseFreq * 0.78) * jitter;
   const now = audioEngine.safeNow();
 
@@ -66,6 +70,10 @@ export function playOptionTap(theme: EventTheme, selected = true): void {
  * 3-stage arc: crisp press -> ascending PolySynth arpeggio -> PingPongDelay + Reverb shimmer tail.
  */
 export function playVoteSuccess(theme: EventTheme): void {
+  if (audioEngine.playSampleSfx(theme, 'submit', 1.0)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
   const now = audioEngine.safeNow();
@@ -106,11 +114,16 @@ export function playCountdownTick(
   theme: EventTheme,
   step: 3 | 2 | 1 | 0
 ): void {
+  audioEngine.duckBgm(step === 0 ? 2200 : 1000, 0.18);
+
+  const rate = step === 0 ? 1.25 : 0.94 + (3 - step) * 0.07;
+  if (audioEngine.playSampleSfx(theme, 'tick', rate)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
   const now = audioEngine.safeNow();
-
-  audioEngine.duckBgm(step === 0 ? 2200 : 1000, 0.18);
 
   if (step === 0) {
     inst.kick.triggerAttackRelease('C2', '8n', now, 0.95);
@@ -178,11 +191,15 @@ export function playTallyTick(theme: EventTheme, progress01: number): void {
  * Accelerating NoiseSynth drumroll + Kick & Clap accent.
  */
 export function playTransitionDrumroll(theme: EventTheme): void {
+  audioEngine.duckBgm(1200, 0.22);
+
+  if (audioEngine.playSampleSfx(theme, 'drumroll', 1.0)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
   const now = audioEngine.safeNow();
-
-  audioEngine.duckBgm(1100, 0.22);
 
   if (theme === 'minimal') {
     inst.polyLush.triggerAttackRelease(['F4', 'A4', 'C5'], '8n', now, 0.35);
@@ -211,11 +228,15 @@ export function playTransitionDrumroll(theme: EventTheme): void {
  * Layered Fat-Sawtooth Brass Fanfare + High Sparkle Chimes + BGM Ducking.
  */
 export function playWinnerFanfare(theme: EventTheme): void {
+  audioEngine.duckBgm(2600, 0.15);
+
+  if (audioEngine.playSampleSfx(theme, 'reveal', 1.0)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
   const now = audioEngine.safeNow();
-
-  audioEngine.duckBgm(2600, 0.15);
 
   if (theme === 'minimal') {
     // Lush warm major-9th grand resolve

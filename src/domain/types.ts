@@ -46,6 +46,8 @@ export interface EventSettings {
   theme?: EventTheme;
   audioSfxEnabled?: boolean;
   audioBgmEnabled?: boolean;
+  audioSfxVolume?: number;
+  audioBgmVolume?: number;
   phase: Phase;
   currentRoundIndex: number;
   revealMode: RevealMode;

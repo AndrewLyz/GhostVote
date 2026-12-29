@@ -69,6 +69,12 @@ function parseSettings(data: DocumentData): EventSettings {
     ...(typeof data.audioBgmEnabled === 'boolean'
       ? { audioBgmEnabled: data.audioBgmEnabled }
       : {}),
+    ...(typeof data.audioSfxVolume === 'number'
+      ? { audioSfxVolume: Math.max(0, Math.min(100, Math.round(data.audioSfxVolume))) }
+      : {}),
+    ...(typeof data.audioBgmVolume === 'number'
+      ? { audioBgmVolume: Math.max(0, Math.min(100, Math.round(data.audioBgmVolume))) }
+      : {}),
     phase: (data.phase as Phase) ?? 'voting',
     currentRoundIndex:
       typeof data.currentRoundIndex === 'number' ? data.currentRoundIndex : 0,
@@ -374,6 +380,8 @@ export async function updateEventControl(
       | 'theme'
       | 'audioSfxEnabled'
       | 'audioBgmEnabled'
+      | 'audioSfxVolume'
+      | 'audioBgmVolume'
       | 'phase'
       | 'currentRoundIndex'
       | 'revealMode'
