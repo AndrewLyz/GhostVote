@@ -25,6 +25,7 @@ import type {
   RankedOptionResult,
   RoundAggregate,
   RoundConfig,
+  TallyMode,
 } from '../domain/types';
 import { resolveAvatarUrl } from '../utils/avatarImage';
 import { ParticipantAvatar } from './ParticipantAvatar';
@@ -36,6 +37,7 @@ interface BubbleClashStageProps {
   categoryTone?: CategoryTone;
   aggregate: RoundAggregate | undefined;
   animate: boolean;
+  tallyMode?: TallyMode;
   skipSignal: number;
   size?: 'compact' | 'projector';
   showOwnerInLabel?: boolean;
@@ -54,6 +56,7 @@ export function BubbleClashStage({
   categoryTone,
   aggregate,
   animate,
+  tallyMode = 'suspense',
   skipSignal,
   size = 'projector',
   showOwnerInLabel = false,
@@ -89,13 +92,16 @@ export function BubbleClashStage({
     setLocalAnimate(animate);
   }, [animate, animationKey]);
 
+  const isFrenzy = tallyMode === 'frenzy';
+
   const timeline = useMemo(
     () =>
       buildOvertakeRaceTimeline(
         stableFinalCounts,
-        `${round.id}-${categoryId}-${animationKey}-${replayNonce}`
+        `${round.id}-${categoryId}-${animationKey}-${replayNonce}`,
+        isFrenzy ? 'frenzy' : 'standard'
       ),
-    [stableFinalCounts, round.id, categoryId, animationKey, replayNonce]
+    [stableFinalCounts, round.id, categoryId, animationKey, replayNonce, isFrenzy]
   );
 
   const lastIndex = timeline.length - 1;
@@ -313,9 +319,16 @@ export function BubbleClashStage({
       const boosted = new Set(currentFrame.boostedIds);
       setShockwaveIds(boosted);
 
-      const strength = currentFrame.leaderChanged ? 380 : 180;
+      const strength = isFrenzy
+        ? currentFrame.leaderChanged
+          ? 520
+          : 320
+        : currentFrame.leaderChanged
+          ? 380
+          : 180;
+      const scaleKick = isFrenzy ? 0.28 : 0.12;
       currentFrame.boostedIds.forEach((id) => {
-        applyBubbleShockwave(nextBodies, id, strength);
+        applyBubbleShockwave(nextBodies, id, strength, scaleKick);
       });
 
       if (currentFrame.leaderChanged && currentFrame.leaderId) {
@@ -446,9 +459,14 @@ export function BubbleClashStage({
         <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
           {!isFinished ? (
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--tone-coral-text)]">
-              <Flame className="w-4 h-4 animate-pulse" />
-              全員 {allItems.length} 人泡泡大亂鬥・搶奪 C 位中！（
-              {currentFrame.openedVotes} / {currentFrame.totalVotes} 票）
+              {isFrenzy ? (
+                <Zap className="w-4 h-4 animate-pulse" />
+              ) : (
+                <Flame className="w-4 h-4 animate-pulse" />
+              )}
+              {isFrenzy
+                ? `狂熱暴衝・連環搶位中！（${currentFrame.openedVotes} / ${currentFrame.totalVotes} 票）`
+                : `全員 ${allItems.length} 人泡泡大亂鬥・搶奪 C 位中！（${currentFrame.openedVotes} / ${currentFrame.totalVotes} 票）`}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--tone-amber-text)]">

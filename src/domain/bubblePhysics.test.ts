@@ -73,6 +73,25 @@ describe('buildOvertakeRaceTimeline', () => {
       2
     );
   });
+
+  it('supports frenzy burst batching with rapid 300-450ms cadence and exact final totals', () => {
+    const finalCounts = { a: 18, b: 16, c: 14, d: 9 };
+    const frames = buildOvertakeRaceTimeline(finalCounts, 'frenzy-seed', 'frenzy');
+
+    expect(frames.length).toBeGreaterThanOrEqual(10);
+    const last = frames[frames.length - 1];
+    expect(last.counts).toEqual(finalCounts);
+    expect(last.openedVotes).toBe(57);
+    expect(last.leaderId).toBe('a');
+    expect(frames.filter((f) => f.leaderChanged).length).toBeGreaterThanOrEqual(
+      3
+    );
+
+    // Every burst gap must stay snappy (<= 460ms)
+    for (let i = 1; i < frames.length; i += 1) {
+      expect(frames[i].atMs - frames[i - 1].atMs).toBeLessThanOrEqual(460);
+    }
+  });
 });
 
 describe('stepBubblePhysics — final C-spot lock & full-pool boundary safety', () => {

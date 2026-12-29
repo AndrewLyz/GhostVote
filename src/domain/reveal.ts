@@ -46,7 +46,7 @@ export function isSingleShotRevealScope(scope: RevealScope): boolean {
 }
 
 export function isTallyRevealStyle(style: RevealStyle | undefined): boolean {
-  return style === 'tally' || style === 'election';
+  return style === 'tally' || style === 'election' || style === 'frenzy';
 }
 
 export function hasAnyOptionOwner(rounds: RoundConfig[]): boolean {
@@ -396,6 +396,119 @@ export function buildTallyTimeline(
   };
 
   let tickets: string[];
+
+  if (mode === 'frenzy') {
+    const remaining = new Map<string, number>(
+      entries.map((e) => [e.optionId, e.count])
+    );
+    const running: Record<string, number> = {};
+    entries.forEach((e) => {
+      running[e.optionId] = 0;
+    });
+
+    const frames: TallyFrame[] = [
+      { atMs: 0, openedVotes: 0, totalVotes, counts: { ...running } },
+    ];
+
+    const findLeader = (): string | null => {
+      let bestId: string | null = null;
+      let bestVal = 0;
+      for (const [id, val] of Object.entries(running)) {
+        if (val > bestVal) {
+          bestVal = val;
+          bestId = id;
+        }
+      }
+      return bestId;
+    };
+
+    let opened = 0;
+    let elapsed = 0;
+    let prevLeader: string | null = null;
+    const minBatch = totalVotes <= 12 ? 2 : totalVotes <= 60 ? 2 : Math.ceil(totalVotes / 24);
+    const maxBatch = totalVotes <= 12 ? 3 : totalVotes <= 60 ? 4 : Math.ceil(totalVotes / 16);
+
+    while (opened < totalVotes) {
+      const leftTotal = totalVotes - opened;
+      const isFinalBurst = leftTotal <= maxBatch;
+      const burstSize = isFinalBurst
+        ? leftTotal
+        : Math.min(
+            leftTotal,
+            minBatch + Math.floor(rand() * (maxBatch - minBatch + 1))
+          );
+
+      let focusId = entries[0].optionId;
+
+      if (isFinalBurst) {
+        // Flush all remaining votes accurately
+        let lastId = focusId;
+        for (const [id, rem] of remaining.entries()) {
+          if (rem > 0) {
+            running[id] += rem;
+            remaining.set(id, 0);
+            opened += rem;
+            lastId = id;
+          }
+        }
+        focusId = lastId;
+      } else {
+        const leaderVotes = prevLeader ? running[prevLeader] : 0;
+        const avail = entries
+          .map((e) => e.optionId)
+          .filter((id) => (remaining.get(id) ?? 0) > 0);
+        const nonLeaders = avail.filter((id) => id !== prevLeader);
+        const overtakers = nonLeaders.filter(
+          (id) =>
+            running[id] + Math.min(remaining.get(id) ?? 0, burstSize) >
+            leaderVotes
+        );
+
+        focusId =
+          overtakers.length > 0
+            ? overtakers[Math.floor(rand() * overtakers.length)]
+            : nonLeaders.length > 0
+              ? nonLeaders[Math.floor(rand() * nonLeaders.length)]
+              : avail[0];
+
+        let leftInBurst = burstSize;
+        const focusRem = remaining.get(focusId) ?? 0;
+        const takeFocus = Math.min(focusRem, leftInBurst);
+        running[focusId] += takeFocus;
+        remaining.set(focusId, focusRem - takeFocus);
+        opened += takeFocus;
+        leftInBurst -= takeFocus;
+
+        // If focus ran out mid-burst, spill remainder to another contender
+        while (leftInBurst > 0) {
+          const nextAvail = entries
+            .map((e) => e.optionId)
+            .filter((id) => (remaining.get(id) ?? 0) > 0);
+          if (nextAvail.length === 0) break;
+          const pick = nextAvail[Math.floor(rand() * nextAvail.length)];
+          const r = remaining.get(pick) ?? 0;
+          const take = Math.min(r, leftInBurst);
+          running[pick] += take;
+          remaining.set(pick, r - take);
+          opened += take;
+          leftInBurst -= take;
+        }
+      }
+
+      const gapMs = isFinalBurst ? 460 : 320 + Math.round(rand() * 140);
+      elapsed += gapMs;
+      prevLeader = findLeader();
+      frames.push({
+        atMs: elapsed,
+        openedVotes: opened,
+        totalVotes,
+        counts: { ...running },
+        lastOptionId: focusId,
+      });
+    }
+
+    return frames;
+  }
 
   if (mode === 'random') {
     const flat: string[] = [];

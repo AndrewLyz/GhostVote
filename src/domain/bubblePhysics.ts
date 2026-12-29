@@ -196,12 +196,13 @@ export function computeAreaFitFactor(
 export function applyBubbleShockwave(
   bodies: BubbleBody[],
   sourceId: string,
-  strength = 320
+  strength = 320,
+  scaleKick = 0.12
 ): void {
   const source = bodies.find((b) => b.id === sourceId);
   if (!source) return;
 
-  source.scaleVel += 0.12;
+  source.scaleVel += scaleKick;
 
   const sourceRadius = source.baseRadius * source.visualScale;
   for (const other of bodies) {
@@ -378,15 +379,18 @@ export function stepBubblePhysics(
   return fitFactor;
 }
 
+export type BubbleRaceMode = 'standard' | 'frenzy';
+
 /**
- * Builds a ~11–13s dramatic batched "Overtake Race" reveal script:
- * - First 70%: intentionally interleaves batches among top contenders & dark horses
- *   so the #1 C-position changes hands multiple times (dramatic overtakes!).
- * - Final 30%: faithfully converges to 100% exact real final counts.
+ * Builds a dramatic batched "Overtake Race" reveal script:
+ * - 'standard': ~11–13s smooth overtake race (520–700ms per batch).
+ * - 'frenzy': ultra-fast burst batching (2–4 votes per burst, 300–450ms interval)
+ *   with relentless lead flips until the final 1–2 bursts seal 100% real totals!
  */
 export function buildOvertakeRaceTimeline(
   finalCounts: Record<string, number>,
-  seed = 'bubble-clash'
+  seed = 'bubble-clash',
+  mode: BubbleRaceMode = 'standard'
 ): OvertakeRaceFrame[] {
   const entries = Object.entries(finalCounts)
     .map(([id, count]) => ({ id, count: Math.max(0, Math.floor(count)) }))
@@ -443,6 +447,108 @@ export function buildOvertakeRaceTimeline(
     }
     return bestId;
   };
+
+  if (mode === 'frenzy') {
+    let openedFrenzy = 0;
+    let elapsedFrenzy = 0;
+    let prevLeaderFrenzy: string | null = null;
+    const minBurst =
+      totalVotes <= 12 ? 2 : totalVotes <= 70 ? 2 : Math.ceil(totalVotes / 24);
+    const maxBurst =
+      totalVotes <= 12 ? 3 : totalVotes <= 70 ? 4 : Math.ceil(totalVotes / 17);
+
+    while (openedFrenzy < totalVotes) {
+      const leftTotal = totalVotes - openedFrenzy;
+      const isFinalBurst = leftTotal <= maxBurst;
+      const burstSize = isFinalBurst
+        ? leftTotal
+        : Math.min(
+            leftTotal,
+            minBurst + Math.floor(rng() * (maxBurst - minBurst + 1))
+          );
+
+      const boostedSet = new Set<string>();
+
+      if (isFinalBurst) {
+        for (const [id, rem] of remaining.entries()) {
+          if (rem > 0) {
+            running[id] += rem;
+            remaining.set(id, 0);
+            openedFrenzy += rem;
+            boostedSet.add(id);
+          }
+        }
+      } else {
+        const leaderVotes = prevLeaderFrenzy ? running[prevLeaderFrenzy] : 0;
+        const avail = entries
+          .map((e) => e.id)
+          .filter((id) => (remaining.get(id) ?? 0) > 0);
+        const challengers = avail.filter((id) => id !== prevLeaderFrenzy);
+
+        // Prioritize contenders that can overtake or slam into the current leader right now!
+        const overtakers = challengers.filter(
+          (id) =>
+            running[id] + Math.min(remaining.get(id) ?? 0, burstSize) >
+            leaderVotes
+        );
+        const focusId =
+          overtakers.length > 0
+            ? overtakers[Math.floor(rng() * overtakers.length)]
+            : challengers.length > 0
+              ? challengers[Math.floor(rng() * challengers.length)]
+              : avail[0];
+
+        let leftInBurst = burstSize;
+        const focusRem = remaining.get(focusId) ?? 0;
+        const takeFocus = Math.min(focusRem, leftInBurst);
+        if (takeFocus > 0) {
+          running[focusId] += takeFocus;
+          remaining.set(focusId, focusRem - takeFocus);
+          openedFrenzy += takeFocus;
+          leftInBurst -= takeFocus;
+          boostedSet.add(focusId);
+        }
+
+        while (leftInBurst > 0) {
+          const nextAvail = entries
+            .map((e) => e.id)
+            .filter((id) => (remaining.get(id) ?? 0) > 0);
+          if (nextAvail.length === 0) break;
+          const pick = nextAvail[Math.floor(rng() * nextAvail.length)];
+          const r = remaining.get(pick) ?? 0;
+          const take = Math.min(r, leftInBurst);
+          running[pick] += take;
+          remaining.set(pick, r - take);
+          openedFrenzy += take;
+          leftInBurst -= take;
+          boostedSet.add(pick);
+        }
+      }
+
+      // Snappy 300–450ms burst cadence!
+      const stepMs = isFinalBurst ? 450 : 300 + Math.round(rng() * 150);
+      elapsedFrenzy += stepMs;
+
+      const leaderId = findLeader();
+      const leaderChanged =
+        leaderId !== null &&
+        prevLeaderFrenzy !== null &&
+        leaderId !== prevLeaderFrenzy;
+      prevLeaderFrenzy = leaderId;
+
+      frames.push({
+        atMs: elapsedFrenzy,
+        openedVotes: openedFrenzy,
+        totalVotes,
+        counts: { ...running },
+        boostedIds: Array.from(boostedSet),
+        leaderId,
+        leaderChanged,
+      });
+    }
+
+    return frames;
+  }
 
   for (let batchIdx = 0; batchIdx < targetBatches; batchIdx += 1) {
     const isLastBatch = batchIdx === targetBatches - 1;

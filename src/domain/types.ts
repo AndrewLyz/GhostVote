@@ -11,11 +11,11 @@ export type RevealScope =
   | 'round'
   | 'all';
 
-export type RevealStyle = 'countdown' | 'tally' | 'election';
+export type RevealStyle = 'countdown' | 'tally' | 'election' | 'frenzy';
 
 export type RevealChartMode = 'bar' | 'avatar-arena';
 
-export type TallyMode = 'suspense' | 'random';
+export type TallyMode = 'suspense' | 'random' | 'frenzy';
 
 export interface OptionItem {
   id: string;

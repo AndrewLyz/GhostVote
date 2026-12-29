@@ -957,9 +957,11 @@ export function ResultsPage() {
                               aggregate={resolvedStep.aggregate}
                               animate={shouldAnimate}
                               tallyMode={
-                                settings.revealStyle === 'election'
-                                  ? 'random'
-                                  : 'suspense'
+                                settings.revealStyle === 'frenzy'
+                                  ? 'frenzy'
+                                  : settings.revealStyle === 'election'
+                                    ? 'random'
+                                    : 'suspense'
                               }
                               skipSignal={skipSignal}
                               size={
@@ -1038,9 +1040,11 @@ export function ResultsPage() {
                           aggregate={resolvedStep.aggregate}
                           animate={animateGroupIndex === 1}
                           tallyMode={
-                            settings.revealStyle === 'election'
-                              ? 'random'
-                              : 'suspense'
+                            settings.revealStyle === 'frenzy'
+                              ? 'frenzy'
+                              : settings.revealStyle === 'election'
+                                ? 'random'
+                                : 'suspense'
                           }
                           skipSignal={skipSignal}
                           size={

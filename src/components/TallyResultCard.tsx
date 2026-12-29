@@ -215,6 +215,7 @@ export function TallyResultCard({
           categoryTone={categoryTone}
           aggregate={aggregate}
           animate={animate}
+          tallyMode={tallyMode}
           skipSignal={skipSignal}
           size={size}
           showOwnerInLabel={showOwnerInLabel}

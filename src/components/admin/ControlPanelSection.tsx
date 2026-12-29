@@ -16,6 +16,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import {
   buildRevealGroups,
@@ -642,6 +643,30 @@ export function ControlPanelSection({
               </p>
             </button>
           </div>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleRevealStyleChange('frenzy')}
+            className={`w-full p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+              revealStyle === 'frenzy'
+                ? 'bg-white/[0.08] border-[#FF758F] ring-1 ring-[#FF758F]/40 text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Zap className="w-3.5 h-3.5 text-[#FF758F]" />
+                狂熱暴衝・連環搶位
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-[#FF758F]/15 text-[#FF9EB1] text-[10px] font-medium">
+                推薦搭配泡泡大亂鬥
+              </span>
+            </div>
+            <p className="text-[11px] opacity-75 leading-snug">
+              節奏極快、多波暴衝灌票，讓領先球瘋狂洗牌互撞搶 C 位
+            </p>
+          </button>
         </div>
 
         {/* Visual Mode: Vertical Bar Chart vs Avatar Size Arena */}
@@ -701,11 +726,13 @@ export function ControlPanelSection({
                 </strong>{' '}
                 {revealScope === 'round' ? '輪' : '個子題'}
                 <span className="ml-2 px-2 py-0.5 rounded-full glass-pill text-[11px] text-[#EEEDE8]">
-                  {revealStyle === 'tally'
-                    ? '懸念唱票'
-                    : revealStyle === 'election'
-                      ? '模擬選舉隨機'
-                      : '3-2-1 倒數'}
+                  {revealStyle === 'frenzy'
+                    ? '狂熱暴衝'
+                    : revealStyle === 'tally'
+                      ? '懸念唱票'
+                      : revealStyle === 'election'
+                        ? '模擬選舉隨機'
+                        : '3-2-1 倒數'}
                 </span>
               </span>
               {settings.revealedStep > 0 && (
