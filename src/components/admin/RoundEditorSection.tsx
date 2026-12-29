@@ -14,6 +14,9 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  UserCheck,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   createId,
@@ -23,6 +26,7 @@ import {
 } from '../../domain/defaults';
 import { validateEventSettings } from '../../domain/voting';
 import { GlassModal } from '../GlassModal';
+import { QuickOwnerAssignModal } from './QuickOwnerAssignModal';
 import type {
   CategoryConfig,
   CategoryTone,
@@ -114,6 +118,56 @@ export function RoundEditorSection({
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [syncSourceIndex, setSyncSourceIndex] = useState<number | null>(null);
+  const [participantInput, setParticipantInput] = useState('');
+  const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+
+  const participants = draft.participants ?? [];
+
+  const handleAddParticipants = () => {
+    const tokens = participantInput
+      .split(/[,，、\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (tokens.length === 0) return;
+    const existing = new Set(participants);
+    const merged = [...participants];
+    for (const name of tokens) {
+      if (!existing.has(name)) {
+        existing.add(name);
+        merged.push(name);
+      }
+    }
+    setDraft((prev) => ({ ...prev, participants: merged }));
+    setParticipantInput('');
+    setSaveNotice(null);
+  };
+
+  const handleRemoveParticipant = (name: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      participants: (prev.participants ?? []).filter((p) => p !== name),
+    }));
+    setSaveNotice(null);
+  };
+
+  const handleAssignOptionOwner = (
+    roundIndex: number,
+    optionIndex: number,
+    owner: string
+  ) => {
+    const trimmed = owner.trim();
+    updateRound(roundIndex, (r) => ({
+      ...r,
+      options: r.options.map((o, idx) => {
+        if (idx !== optionIndex) return o;
+        if (!trimmed) {
+          const { owner: _removed, ...rest } = o;
+          return rest;
+        }
+        return { ...o, owner: trimmed };
+      }),
+    }));
+  };
 
   useEffect(() => {
     setDraft(settings);
@@ -298,6 +352,72 @@ export function RoundEditorSection({
           placeholder="例如：2026 年度團體賽現場票選"
           className="w-full px-4 py-3 rounded-xl bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-base text-[#F6F5F0]"
         />
+      </div>
+
+      {/* Blind-Voting Owner / Participants Pool (Optional) */}
+      <div className="glass-card rounded-2xl p-5 space-y-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-medium text-[#F6F5F0] flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#92BD9A]" />
+              歸屬人名單（盲投禮物配對用・選填）
+            </h3>
+            <p className="text-xs text-[#A5A29A]">
+              盲投時手機只顯示禮物名，主持人可事前或投完後把禮物歸屬到人名，開票時自動按人名合併總結。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setQuickAssignOpen(true)}
+            className="px-3.5 py-2 rounded-xl bg-[#74A07D]/15 hover:bg-[#74A07D]/25 border border-[#74A07D]/40 text-[#92BD9A] text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+          >
+            <UserCheck className="w-3.5 h-3.5" /> 快速歸屬配對表
+          </button>
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={participantInput}
+            onChange={(e) => setParticipantInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddParticipants();
+              }
+            }}
+            placeholder="輸入人名（可用逗號一次貼上多位，如：敏敏, 彥竹, Eric, 小綠）"
+            className="flex-1 px-3.5 py-2 rounded-xl bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-xs sm:text-sm text-[#EEEDE8]"
+          />
+          <button
+            type="button"
+            onClick={handleAddParticipants}
+            className="px-4 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium text-[#EEEDE8] shrink-0"
+          >
+            加入名單
+          </button>
+        </div>
+
+        {participants.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {participants.map((person) => (
+              <span
+                key={person}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-pill text-xs text-[#EEEDE8]"
+              >
+                <span>{person}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveParticipant(person)}
+                  aria-label={`移除 ${person}`}
+                  className="text-[#74716A] hover:text-[#E59789]"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Rounds Toolbar */}
@@ -489,7 +609,7 @@ export function RoundEditorSection({
                       {round.options.map((option, optIdx) => (
                         <div
                           key={option.id}
-                          className="flex items-center gap-2"
+                          className="flex items-center gap-1.5"
                         >
                           <input
                             type="text"
@@ -504,8 +624,36 @@ export function RoundEditorSection({
                                 ),
                               }))
                             }
-                            className="flex-1 px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm text-[#EEEDE8]"
+                            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-sm text-[#EEEDE8]"
                           />
+                          {(participants.length > 0 || option.owner) && (
+                            <select
+                              aria-label={`${option.name} 歸屬人`}
+                              title="歸屬人（盲投時對參與者隱藏，開票可依人名合併）"
+                              value={option.owner ?? ''}
+                              onChange={(e) =>
+                                handleAssignOptionOwner(
+                                  roundIndex,
+                                  optIdx,
+                                  e.target.value
+                                )
+                              }
+                              className="px-2 py-2 rounded-lg bg-black/35 border border-white/[0.08] focus:border-[#74A07D] focus:outline-none text-xs text-[#A5A29A] max-w-[104px] shrink-0"
+                            >
+                              <option value="">歸屬人</option>
+                              {participants.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                              {option.owner &&
+                                !participants.includes(option.owner) && (
+                                  <option value={option.owner}>
+                                    {option.owner}
+                                  </option>
+                                )}
+                            </select>
+                          )}
                           {!locked && (
                             <button
                               type="button"
@@ -518,7 +666,7 @@ export function RoundEditorSection({
                                   ),
                                 }))
                               }
-                              className="p-2 rounded-lg glass-pill hover:bg-[#D67A6A]/20 text-[#A5A29A] hover:text-[#E59789] disabled:opacity-25"
+                              className="p-2 rounded-lg glass-pill hover:bg-[#D67A6A]/20 text-[#A5A29A] hover:text-[#E59789] disabled:opacity-25 shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -829,6 +977,13 @@ export function RoundEditorSection({
           </div>
         )}
       </GlassModal>
+      <QuickOwnerAssignModal
+        open={quickAssignOpen}
+        onClose={() => setQuickAssignOpen(false)}
+        rounds={draft.rounds}
+        participants={participants}
+        onAssignOwner={handleAssignOptionOwner}
+      />
     </section>
   );
 }

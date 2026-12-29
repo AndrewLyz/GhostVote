@@ -20,6 +20,7 @@ import {
   getVisibleRevealGroups,
   isSingleShotRevealScope,
   isTallyRevealStyle,
+  resolveGroupByOwner,
   resolveRevealScope,
   resolveStepData,
 } from '../domain/reveal';
@@ -238,7 +239,10 @@ export function ResultsPage() {
 
   const revealScope = resolveRevealScope(settings);
   const isSingleShot = isSingleShotRevealScope(revealScope);
-  const allGroups = buildRevealGroups(settings.rounds, revealScope, aggregates);
+  const groupByOwner = resolveGroupByOwner(settings);
+  const allGroups = buildRevealGroups(settings.rounds, revealScope, aggregates, {
+    groupByOwner,
+  });
   const visibleGroups = getVisibleRevealGroups(settings, aggregates);
   const activeGroup =
     visibleGroups.find((g) => g.groupIndex === focusedGroupIndex) ??
@@ -501,6 +505,7 @@ export function ResultsPage() {
                             : 'projector'
                         }
                         chartVariant="vertical"
+                        showOwnerInLabel
                         animationKey={`review-${reviewRound.id}-${cat.id}`}
                       />
                     </section>
@@ -684,6 +689,7 @@ export function ResultsPage() {
                                   : 'projector'
                               }
                               chartVariant="vertical"
+                              showOwnerInLabel={!step.isCombined}
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
                               onFinished={() =>
                                 handleCardFinished(
@@ -752,6 +758,7 @@ export function ResultsPage() {
                               : 'projector'
                           }
                           chartVariant="vertical"
+                          showOwnerInLabel={!step.isCombined}
                           animationKey={`all-${step.stepIndex}`}
                           onFinished={() =>
                             handleCardFinished(

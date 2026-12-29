@@ -72,6 +72,7 @@ export function duplicateRound(source: RoundConfig): RoundConfig {
     options: source.options.map((opt) => ({
       id: createId('opt'),
       name: opt.name,
+      ...(opt.owner ? { owner: opt.owner } : {}),
     })),
     categories: source.categories.map((cat) => ({
       id: createId('cat'),
@@ -110,6 +111,7 @@ export function syncRoundToOthers(
     const clonedOptions = source.options.map((opt) => ({
       id: createId('opt'),
       name: opt.name,
+      ...(opt.owner ? { owner: opt.owner } : {}),
     }));
 
     if (mode === 'options-only') {

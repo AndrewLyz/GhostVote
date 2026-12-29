@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import {
   buildRevealGroups,
+  hasAnyOptionOwner,
   isSingleShotRevealScope,
+  resolveGroupByOwner,
   resolveRevealScope,
 } from '../../domain/reveal';
 import { GlassModal } from '../GlassModal';
@@ -36,6 +38,7 @@ type ControlPatch = Partial<
     | 'revealMode'
     | 'revealScope'
     | 'revealStyle'
+    | 'revealGroupByOwner'
     | 'revealedStep'
   >
 >;
@@ -73,10 +76,13 @@ export function ControlPanelSection({
   const revealScope = resolveRevealScope(settings);
   const isSingleShot = isSingleShotRevealScope(revealScope);
   const revealStyle: RevealStyle = settings.revealStyle ?? 'countdown';
+  const hasOwners = hasAnyOptionOwner(settings.rounds);
+  const groupByOwner = resolveGroupByOwner(settings);
   const revealGroups = buildRevealGroups(
     settings.rounds,
     revealScope,
-    aggregates
+    aggregates,
+    { groupByOwner }
   );
   const nextGroup = revealGroups[settings.revealedStep];
 
@@ -352,6 +358,27 @@ export function ControlPanelSection({
               </button>
             ))}
           </div>
+          {revealScope.startsWith('combined') && hasOwners && (
+            <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#74A07D]/10 border border-[#74A07D]/30 cursor-pointer">
+              <div>
+                <p className="text-xs font-semibold text-[#92BD9A]">
+                  依「歸屬人（人名）」跨輪合併總開票
+                </p>
+                <p className="text-[11px] text-[#A5A29A]">
+                  開啟時將不同輪次的盲投禮物自動歸戶到送禮人名下加總；關閉則依原禮物名稱合併
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={groupByOwner}
+                onChange={(e) =>
+                  runAction({ revealGroupByOwner: e.target.checked })
+                }
+                className="w-4 h-4 accent-[#74A07D]"
+              />
+            </label>
+          )}
         </div>
 
         {/* Axis 2: Reveal Style */}

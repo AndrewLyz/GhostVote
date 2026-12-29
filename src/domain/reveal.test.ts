@@ -231,6 +231,62 @@ describe('combined across-rounds reveal & fixed-order ranking', () => {
     });
   });
 
+  it('merges votes by option.owner across rounds with different gift names when groupByOwner is true', () => {
+    const giftRound1: RoundConfig = {
+      id: 'gift-r1',
+      title: '紅色禮物',
+      allowSameOptionAcrossCategories: false,
+      options: [
+        { id: 'g1', name: '神秘紅盒', owner: '敏敏' },
+        { id: 'g2', name: '草莓抱枕', owner: '彥竹' },
+      ],
+      categories: [
+        { id: 'best', label: '🏆 最佳 MVP', maxVotes: 1, allowDuplicateOption: false },
+      ],
+    };
+
+    const giftRound2: RoundConfig = {
+      id: 'gift-r2',
+      title: '橙色禮物',
+      allowSameOptionAcrossCategories: false,
+      options: [
+        { id: 'g3', name: '暖暖包禮盒', owner: '敏敏' },
+        { id: 'g4', name: '橘子香氛' }, // no owner -> falls back to gift name
+      ],
+      categories: [
+        { id: 'best2', label: '🏆 最佳 MVP', maxVotes: 1, allowDuplicateOption: false },
+      ],
+    };
+
+    const aggregates: Record<string, RoundAggregate> = {
+      'gift-r1': {
+        roundId: 'gift-r1',
+        voterCount: 5,
+        categories: { best: { g1: 3, g2: 2 } },
+      },
+      'gift-r2': {
+        roundId: 'gift-r2',
+        voterCount: 4,
+        categories: { best2: { g3: 3, g4: 1 } },
+      },
+    };
+
+    const groups = buildRevealGroups(
+      [giftRound1, giftRound2],
+      'combined-category',
+      aggregates,
+      { groupByOwner: true }
+    );
+
+    expect(groups).toHaveLength(1);
+    const step = groups[0].steps[0];
+    expect(step.combinedCounts).toEqual({
+      敏敏: 6,
+      彥竹: 2,
+      橘子香氛: 1,
+    });
+  });
+
   it('preserves original option order when preserveOrder is true while still computing accurate ranks', () => {
     const aggregate: RoundAggregate = {
       roundId: 'round-1',

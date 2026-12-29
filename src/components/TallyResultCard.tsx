@@ -22,6 +22,7 @@ interface TallyResultCardProps {
   skipSignal: number;
   size?: 'compact' | 'projector';
   chartVariant?: 'vertical' | 'horizontal';
+  showOwnerInLabel?: boolean;
   animationKey: string;
   onFinished?: () => void;
 }
@@ -38,6 +39,7 @@ export function TallyResultCard({
   skipSignal,
   size = 'projector',
   chartVariant = 'vertical',
+  showOwnerInLabel = false,
   animationKey,
   onFinished,
 }: TallyResultCardProps) {
@@ -122,9 +124,20 @@ export function TallyResultCard({
         categoryId,
         aggregate,
         animate ? currentFrame.counts : undefined,
-        { preserveOrder: chartVariant === 'vertical' }
+        {
+          preserveOrder: chartVariant === 'vertical',
+          showOwnerInLabel,
+        }
       ),
-    [round, categoryId, aggregate, animate, currentFrame.counts, chartVariant]
+    [
+      round,
+      categoryId,
+      aggregate,
+      animate,
+      currentFrame.counts,
+      chartVariant,
+      showOwnerInLabel,
+    ]
   );
 
   return (

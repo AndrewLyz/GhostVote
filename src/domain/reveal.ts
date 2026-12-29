@@ -49,9 +49,23 @@ export function isTallyRevealStyle(style: RevealStyle | undefined): boolean {
   return style === 'tally' || style === 'election';
 }
 
+export function hasAnyOptionOwner(rounds: RoundConfig[]): boolean {
+  return rounds.some((r) =>
+    r.options.some((o) => Boolean(o.owner && o.owner.trim()))
+  );
+}
+
+export function resolveGroupByOwner(settings: EventSettings): boolean {
+  if (typeof settings.revealGroupByOwner === 'boolean') {
+    return settings.revealGroupByOwner;
+  }
+  return hasAnyOptionOwner(settings.rounds);
+}
+
 function buildCombinedSteps(
   rounds: RoundConfig[],
-  aggregates: Record<string, RoundAggregate> = {}
+  aggregates: Record<string, RoundAggregate> = {},
+  groupByOwner = false
 ): RevealStepItem[] {
   interface Bucket {
     label: string;
@@ -94,13 +108,15 @@ function buildCombinedSteps(
 
       const categoryCounts = agg?.categories?.[category.id] ?? {};
       round.options.forEach((opt) => {
-        const optName = opt.name.trim() || opt.id;
-        if (!bucket.optionSet.has(optName)) {
-          bucket.optionSet.add(optName);
-          bucket.optionOrder.push(optName);
-          bucket.counts[optName] = 0;
+        const ownerName = opt.owner?.trim();
+        const optKey =
+          groupByOwner && ownerName ? ownerName : opt.name.trim() || opt.id;
+        if (!bucket.optionSet.has(optKey)) {
+          bucket.optionSet.add(optKey);
+          bucket.optionOrder.push(optKey);
+          bucket.counts[optKey] = 0;
         }
-        bucket.counts[optName] += categoryCounts[opt.id] ?? 0;
+        bucket.counts[optKey] += categoryCounts[opt.id] ?? 0;
       });
     });
   });
@@ -117,7 +133,9 @@ function buildCombinedSteps(
       stepIndex: idx + 1,
       roundIndex: 0,
       roundId: `combined-${idx + 1}`,
-      roundTitle: `全 ${roundCount} 輪合併累計`,
+      roundTitle: groupByOwner
+        ? `全 ${roundCount} 輪依歸屬人合併`
+        : `全 ${roundCount} 輪合併累計`,
       categoryIndex: idx,
       categoryId: `combined-cat-${idx + 1}`,
       categoryLabel: bucket.label,
@@ -134,17 +152,19 @@ function buildCombinedSteps(
 export function buildRevealGroups(
   rounds: RoundConfig[],
   scope: RevealScope,
-  aggregates: Record<string, RoundAggregate> = {}
+  aggregates: Record<string, RoundAggregate> = {},
+  options?: { groupByOwner?: boolean }
 ): RevealGroup[] {
   if (scope === 'combined-category' || scope === 'combined-all') {
-    const combinedSteps = buildCombinedSteps(rounds, aggregates);
+    const groupByOwner = options?.groupByOwner ?? false;
+    const combinedSteps = buildCombinedSteps(rounds, aggregates, groupByOwner);
     if (combinedSteps.length === 0) return [];
 
     if (scope === 'combined-all') {
       return [
         {
           groupIndex: 1,
-          title: '全輪次合併開票總覽',
+          title: groupByOwner ? '全輪次依人名開票總覽' : '全輪次合併開票總覽',
           subtitle: `共 ${rounds.length} 輪合併・${combinedSteps.length} 個子題`,
           steps: combinedSteps,
         },
@@ -204,7 +224,9 @@ export function getVisibleRevealGroups(
     return [];
   }
   const scope = resolveRevealScope(settings);
-  const groups = buildRevealGroups(settings.rounds, scope, aggregates);
+  const groups = buildRevealGroups(settings.rounds, scope, aggregates, {
+    groupByOwner: resolveGroupByOwner(settings),
+  });
   if (isSingleShotRevealScope(scope)) {
     return groups;
   }
@@ -266,7 +288,7 @@ export function rankOptions(
   categoryId: string,
   aggregate: RoundAggregate | undefined,
   overrideCounts?: Record<string, number>,
-  options?: { preserveOrder?: boolean }
+  options?: { preserveOrder?: boolean; showOwnerInLabel?: boolean }
 ): RankedOptionResult[] {
   const categoryCounts =
     overrideCounts ?? aggregate?.categories?.[categoryId] ?? {};
@@ -279,9 +301,12 @@ export function rankOptions(
     const votes = categoryCounts[opt.id] ?? 0;
     const percentage =
       totalVotes > 0 ? Math.round((votes / totalVotes) * 1000) / 10 : 0;
+    const owner = opt.owner?.trim();
+    const displayName =
+      options?.showOwnerInLabel && owner ? `${opt.name}（${owner}）` : opt.name;
     return {
       optionId: opt.id,
-      name: opt.name,
+      name: displayName,
       votes,
       percentage,
       originalIndex,

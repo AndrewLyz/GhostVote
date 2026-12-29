@@ -139,4 +139,22 @@ describe('exportBallotsToCsv', () => {
     expect(lines[2]).toContain('P-2222');
     expect(lines[2]).toContain('—');
   });
+
+  it('appends option owner name in ballot table and CSV when owner is assigned', () => {
+    const blindSettings: EventSettings = {
+      ...settings,
+      rounds: [
+        {
+          ...settings.rounds[0],
+          options: [
+            { id: 'optA', name: '神秘紅盒', owner: '敏敏' },
+            { id: 'optB', name: '草莓抱枕', owner: '彥竹' },
+            { id: 'optC', name: '神秘小包' },
+          ],
+        },
+      ],
+    };
+    const { rows } = buildBallotTableRows(blindSettings, [ballots[0]]);
+    expect(rows[0].cells).toEqual(['神秘紅盒 (敏敏) ×2', '神秘小包']);
+  });
 });

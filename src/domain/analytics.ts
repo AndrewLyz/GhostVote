@@ -44,8 +44,17 @@ export interface CrossAnalysisResult {
   distributions: CrossAnalysisDistribution[];
 }
 
+function formatOptionWithOwner(
+  option: { id: string; name: string; owner?: string } | undefined,
+  fallbackId: string
+): string {
+  if (!option) return fallbackId;
+  const owner = option.owner?.trim();
+  return owner ? `${option.name} (${owner})` : option.name;
+}
+
 function formatChosenOptions(round: RoundConfig, chosenIds: string[]): string {
-  const optionNameById = new Map(round.options.map((o) => [o.id, o.name]));
+  const optionById = new Map(round.options.map((o) => [o.id, o]));
   const counts = new Map<string, number>();
 
   for (const id of chosenIds) {
@@ -54,8 +63,8 @@ function formatChosenOptions(round: RoundConfig, chosenIds: string[]): string {
 
   return Array.from(counts.entries())
     .map(([id, count]) => {
-      const name = optionNameById.get(id) ?? id;
-      return count > 1 ? `${name} ×${count}` : name;
+      const label = formatOptionWithOwner(optionById.get(id), id);
+      return count > 1 ? `${label} ×${count}` : label;
     })
     .join('、');
 }

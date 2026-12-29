@@ -76,6 +76,10 @@ export function buildNewEventSettings(
     revealScope: cloneFrom.revealScope,
     revealStyle: cloneFrom.revealStyle,
     revealedStep: 0,
+    ...(cloneFrom.participants ? { participants: [...cloneFrom.participants] } : {}),
+    ...(typeof cloneFrom.revealGroupByOwner === 'boolean'
+      ? { revealGroupByOwner: cloneFrom.revealGroupByOwner }
+      : {}),
     rounds: cloneFrom.rounds.map((round) => ({
       id: createId('round'),
       title: round.title,
@@ -83,6 +87,7 @@ export function buildNewEventSettings(
       options: round.options.map((opt) => ({
         id: createId('opt'),
         name: opt.name,
+        ...(opt.owner ? { owner: opt.owner } : {}),
       })),
       categories: round.categories.map((cat) => ({
         id: createId('cat'),

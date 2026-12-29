@@ -16,6 +16,7 @@ export type TallyMode = 'suspense' | 'random';
 export interface OptionItem {
   id: string;
   name: string;
+  owner?: string;
 }
 
 export type CategoryTone = 'auto' | 'amber' | 'coral' | 'sage';
@@ -47,6 +48,8 @@ export interface EventSettings {
   revealStyle: RevealStyle;
   revealedStep: number;
   rounds: RoundConfig[];
+  participants?: string[];
+  revealGroupByOwner?: boolean;
 }
 
 export interface EventRecord extends EventSettings {

@@ -69,6 +69,12 @@ function parseSettings(data: DocumentData): EventSettings {
     revealStyle,
     revealedStep: typeof data.revealedStep === 'number' ? data.revealedStep : 0,
     rounds: Array.isArray(data.rounds) ? data.rounds : [],
+    ...(Array.isArray(data.participants)
+      ? { participants: data.participants.filter((p): p is string => typeof p === 'string') }
+      : {}),
+    ...(typeof data.revealGroupByOwner === 'boolean'
+      ? { revealGroupByOwner: data.revealGroupByOwner }
+      : {}),
   };
 }
 
@@ -362,6 +368,7 @@ export async function updateEventControl(
       | 'revealMode'
       | 'revealScope'
       | 'revealStyle'
+      | 'revealGroupByOwner'
       | 'revealedStep'
     >
   >

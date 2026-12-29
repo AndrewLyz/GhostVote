@@ -833,7 +833,9 @@ export function VotePage() {
                         const ranked = rankOptions(
                           resolved.round,
                           step.categoryId,
-                          resolved.aggregate
+                          resolved.aggregate,
+                          undefined,
+                          { showOwnerInLabel: !step.isCombined }
                         );
 
                         return (
