@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { User } from 'firebase/auth';
 import {
   BarChart3,
   ExternalLink,
+  FolderPlus,
+  Import,
   Loader2,
   LogOut,
   QrCode,
@@ -16,20 +19,35 @@ import {
   subscribeAuthState,
 } from '../services/firebase';
 import {
-  resetAllVotes,
+  createEvent,
+  deleteEvent,
+  fetchLegacySingleEvent,
+  resetEventVotes,
   saveEventSettings,
-  seedSimulatedVotes,
+  seedEventSimulatedVotes,
+  setActiveEvent,
   subscribeAllAggregates,
   subscribeAllBallots,
-  subscribeEventSettings,
+  subscribeEventsList,
   updateEventControl,
 } from '../services/voteRepository';
-import { createDefaultEventSettings } from '../domain/defaults';
+import {
+  extractEventIdFromLocation,
+  generateEventId,
+  resolveFallbackEventId,
+} from '../domain/events';
 import { getAppRouteUrl } from '../utils/url';
-import type { Ballot, EventSettings, RoundAggregate } from '../domain/types';
+import type {
+  Ballot,
+  EventRecord,
+  EventSettings,
+  RoundAggregate,
+} from '../domain/types';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
 import { GlassModal } from '../components/GlassModal';
 import { AdminAuthGate } from '../components/admin/AdminAuthGate';
+import { EventSwitcherBar } from '../components/admin/EventSwitcherBar';
+import { CreateEventModal } from '../components/admin/CreateEventModal';
 import { RoundEditorSection } from '../components/admin/RoundEditorSection';
 import { QrCodeSection } from '../components/admin/QrCodeSection';
 import { ControlPanelSection } from '../components/admin/ControlPanelSection';
@@ -38,28 +56,30 @@ import { ResetSection } from '../components/admin/ResetSection';
 
 type AdminTab = 'control' | 'editor' | 'qr' | 'analytics';
 
+type PendingSwitch =
+  | { kind: 'tab'; tab: AdminTab }
+  | { kind: 'event'; eventId: string };
+
 export function AdminPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [settings, setSettings] = useState<EventSettings | null | undefined>(
-    undefined
+  const [events, setEvents] = useState<EventRecord[] | undefined>(undefined);
+  const [legacySettings, setLegacySettings] = useState<EventSettings | null>(
+    null
   );
+  const [migratingLegacy, setMigratingLegacy] = useState(false);
+
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
   );
   const [ballots, setBallots] = useState<Ballot[]>([]);
   const [activeTab, setActiveTab] = useState<AdminTab>('control');
   const [editorDirty, setEditorDirty] = useState(false);
-  const [pendingTab, setPendingTab] = useState<AdminTab | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch | null>(
+    null
+  );
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
-
-  const handleSelectTab = (nextTab: AdminTab) => {
-    if (nextTab === activeTab) return;
-    if (activeTab === 'editor' && editorDirty) {
-      setPendingTab(nextTab);
-      return;
-    }
-    setActiveTab(nextTab);
-  };
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -71,26 +91,105 @@ export function AdminPage() {
   useEffect(() => {
     if (!isFirebaseConfigured || !isAdmin) return;
     setDataError(null);
-
-    const unsubSettings = subscribeEventSettings(
-      (data) => setSettings(data),
+    return subscribeEventsList(
+      (list) => setEvents(list),
       (err) => setDataError(err.message)
     );
+  }, [isAdmin]);
+
+  // Check for legacy single-event config when events collection is empty
+  useEffect(() => {
+    if (!isAdmin || !events || events.length > 0) {
+      setLegacySettings(null);
+      return;
+    }
+    let cancelled = false;
+    fetchLegacySingleEvent().then((legacy) => {
+      if (!cancelled) setLegacySettings(legacy);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, events]);
+
+  const urlEventId = useMemo(
+    () => extractEventIdFromLocation(searchParams, window.location.search),
+    [searchParams]
+  );
+
+  const selectedEvent = useMemo(() => {
+    if (!events || events.length === 0) return null;
+    if (urlEventId) {
+      const matched = events.find((e) => e.id === urlEventId);
+      if (matched) return matched;
+    }
+    const fallbackId = resolveFallbackEventId(events);
+    return events.find((e) => e.id === fallbackId) ?? events[0];
+  }, [events, urlEventId]);
+
+  const selectedEventId = selectedEvent?.id ?? null;
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin || !selectedEventId) {
+      setAggregates({});
+      setBallots([]);
+      return;
+    }
+    setDataError(null);
+
     const unsubAggs = subscribeAllAggregates(
+      selectedEventId,
       (data) => setAggregates(data),
       (err) => setDataError(err.message)
     );
     const unsubBallots = subscribeAllBallots(
+      selectedEventId,
       (data) => setBallots(data),
       (err) => setDataError(err.message)
     );
 
     return () => {
-      unsubSettings();
       unsubAggs();
       unsubBallots();
     };
-  }, [isAdmin]);
+  }, [isAdmin, selectedEventId]);
+
+  const commitSelectEvent = (eventId: string) => {
+    setSearchParams({ event: eventId }, { replace: true });
+  };
+
+  const handleSelectTab = (nextTab: AdminTab) => {
+    if (nextTab === activeTab) return;
+    if (activeTab === 'editor' && editorDirty) {
+      setPendingSwitch({ kind: 'tab', tab: nextTab });
+      return;
+    }
+    setActiveTab(nextTab);
+  };
+
+  const handleSelectEvent = (eventId: string) => {
+    if (eventId === selectedEventId) return;
+    if (activeTab === 'editor' && editorDirty) {
+      setPendingSwitch({ kind: 'event', eventId });
+      return;
+    }
+    commitSelectEvent(eventId);
+  };
+
+  const handleMigrateLegacy = async () => {
+    if (!legacySettings || migratingLegacy) return;
+    setMigratingLegacy(true);
+    try {
+      const newId = await createEvent(generateEventId(), legacySettings, true);
+      commitSelectEvent(newId);
+    } catch (err) {
+      setDataError(
+        err instanceof Error ? err.message : '匯入舊活動失敗，請重試。'
+      );
+    } finally {
+      setMigratingLegacy(false);
+    }
+  };
 
   if (!isFirebaseConfigured) {
     return <FirebaseSetupNotice />;
@@ -105,9 +204,6 @@ export function AdminPage() {
     );
   }
 
-  const effectiveSettings = settings ?? createDefaultEventSettings();
-  const isUninitialized = settings === null;
-
   return (
     <AdminAuthGate isFirebaseAdmin={isAdmin}>
       <div className="min-h-screen bg-[#131312] text-[#EEEDE8] flex flex-col">
@@ -120,44 +216,50 @@ export function AdminPage() {
                   GhostVote Host Console
                 </p>
                 <h1 className="text-lg font-medium truncate">
-                  {effectiveSettings.eventTitle}
+                  {selectedEvent?.eventTitle ?? '多活動管理後台'}
                 </h1>
               </div>
-              <span
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
-                  effectiveSettings.phase === 'voting'
-                    ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
-                    : effectiveSettings.phase === 'closed'
-                      ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
-                      : 'bg-[#D67A6A]/15 border-[#D67A6A]/40 text-[#E59789]'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                {effectiveSettings.phase === 'voting'
-                  ? `投票中 · 第 ${effectiveSettings.currentRoundIndex + 1} 輪`
-                  : effectiveSettings.phase === 'closed'
-                    ? '已截止'
-                    : '開票中'}
-              </span>
+              {selectedEvent && (
+                <span
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
+                    selectedEvent.phase === 'voting'
+                      ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
+                      : selectedEvent.phase === 'closed'
+                        ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
+                        : 'bg-[#D67A6A]/15 border-[#D67A6A]/40 text-[#E59789]'
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  {selectedEvent.phase === 'voting'
+                    ? `投票中 · 第 ${selectedEvent.currentRoundIndex + 1} 輪`
+                    : selectedEvent.phase === 'closed'
+                      ? '已截止'
+                      : '開票中'}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
-              <a
-                href={getAppRouteUrl('/')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
-              >
-                投票頁 <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={getAppRouteUrl('/results')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
-              >
-                投影看板 <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {selectedEventId && (
+                <>
+                  <a
+                    href={getAppRouteUrl('/', selectedEventId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
+                  >
+                    投票頁 <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href={getAppRouteUrl('/results', selectedEventId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs text-[#A5A29A] hover:text-[#EEEDE8] flex items-center gap-1.5 transition-colors"
+                  >
+                    投影看板 <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => signOutCurrentUser()}
@@ -170,113 +272,176 @@ export function AdminPage() {
           </div>
         </header>
 
+        {/* Multi-Event Switcher Bar */}
+        {events && events.length > 0 && (
+          <EventSwitcherBar
+            events={events}
+            selectedEvent={selectedEvent}
+            onSelectEvent={handleSelectEvent}
+            onOpenCreate={() => setCreateModalOpen(true)}
+            onSetActive={setActiveEvent}
+          />
+        )}
+
         {/* Navigation Tabs */}
-        <nav className="border-b border-white/[0.07] px-4 sm:px-6 bg-[#181816]/80">
-          <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: 'control', label: '現場控場', icon: Sliders },
-                { id: 'editor', label: '活動設定', icon: Settings },
-                { id: 'qr', label: 'QR Code', icon: QrCode },
-                { id: 'analytics', label: '開票分析', icon: BarChart3 },
-              ] as const
-            ).map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => handleSelectTab(id)}
-                className={`px-4 py-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
-                  activeTab === id
-                    ? 'border-[#74A07D] text-[#F6F5F0]'
-                    : 'border-transparent text-[#A5A29A] hover:text-[#EEEDE8]'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {label}
-                {id === 'editor' && editorDirty && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#D4A459]"
-                    title="尚有未儲存變更"
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-        </nav>
+        {selectedEvent && (
+          <nav className="border-b border-white/[0.07] px-4 sm:px-6 bg-[#181816]/80">
+            <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: 'control', label: '現場控場', icon: Sliders },
+                  { id: 'editor', label: '活動設定', icon: Settings },
+                  { id: 'qr', label: 'QR Code', icon: QrCode },
+                  { id: 'analytics', label: '開票分析', icon: BarChart3 },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSelectTab(id)}
+                  className={`px-4 py-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+                    activeTab === id
+                      ? 'border-[#74A07D] text-[#F6F5F0]'
+                      : 'border-transparent text-[#A5A29A] hover:text-[#EEEDE8]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {label}
+                  {id === 'editor' && editorDirty && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-[#D4A459]"
+                      title="尚有未儲存變更"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
 
         {/* Main Content */}
         <main className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto space-y-6">
           {dataError && (
             <div className="p-4 rounded-xl bg-[#D67A6A]/15 border border-[#D67A6A]/40 text-xs text-[#E59789]">
-              讀取 Firestore 資料時發生錯誤：{dataError}（請確認 firestore.rules 已發布）
+              讀取 Firestore 資料時發生錯誤：{dataError}（請確認新版多活動 firestore.rules 已發布）
             </div>
           )}
 
-          {settings === undefined ? (
+          {events === undefined ? (
             <div className="py-20 flex items-center justify-center gap-3 text-[#A5A29A]">
               <Loader2 className="w-5 h-5 animate-spin text-[#74A07D]" />
-              <span className="text-sm">正在同步活動資料…</span>
+              <span className="text-sm">正在同步活動清單…</span>
             </div>
-          ) : (
-            <>
-              {isUninitialized && (
-                <div className="p-4 rounded-xl bg-[#D4A459]/15 border border-[#D4A459]/40 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-[#E3B873]">
-                      尚未在 Firestore 初始化活動設定
+          ) : events.length === 0 ? (
+            <div className="max-w-lg mx-auto my-8 space-y-4">
+              {legacySettings && (
+                <div className="glass-card border-[#D4A459]/40 rounded-2xl p-6 space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-[#E3B873]">
+                      偵測到舊版單一活動資料
                     </p>
-                    <p className="text-xs text-[#A5A29A]">
-                      已為您預載一組 2 輪範例活動，您可以直接套用，或到「活動設定」調整後儲存。
+                    <h2 className="text-lg font-medium text-[#F6F5F0]">
+                      匯入「{legacySettings.eventTitle}」至多活動架構
+                    </h2>
+                    <p className="text-xs text-[#A5A29A] leading-relaxed">
+                      可直接將舊設定中的 {legacySettings.rounds.length}{' '}
+                      個輪次、候選名單與子題完整匯入為第一個活動並設為預設。
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => saveEventSettings(effectiveSettings)}
-                    className="px-4 py-2 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-xs font-semibold transition-colors"
+                    disabled={migratingLegacy}
+                    onClick={handleMigrateLegacy}
+                    className="w-full py-3 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                   >
-                    一鍵套用範例活動
+                    {migratingLegacy ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Import className="w-4 h-4" />
+                    )}
+                    一鍵匯入舊活動設定
                   </button>
                 </div>
               )}
 
-              {activeTab === 'control' && (
-                <div className="space-y-6">
-                  <ControlPanelSection
-                    settings={effectiveSettings}
-                    aggregates={aggregates}
-                    onUpdateControl={updateEventControl}
-                  />
-                  <ResetSection
-                    totalBallots={ballots.length}
-                    onReset={resetAllVotes}
-                    onSeedVotes={(count) =>
-                      seedSimulatedVotes(effectiveSettings, count)
-                    }
-                  />
+              <div className="glass-card rounded-2xl p-8 text-center space-y-4">
+                <FolderPlus className="w-10 h-10 mx-auto text-[#74A07D]" />
+                <div className="space-y-1">
+                  <h2 className="text-lg font-medium text-[#F6F5F0]">
+                    建立你的第一場投票活動
+                  </h2>
+                  <p className="text-xs text-[#A5A29A]">
+                    建立後即可取得專屬投票網址與 QR Code，並可隨時建立多場活動自由切換。
+                  </p>
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(true)}
+                  className="px-6 py-3 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] text-sm font-semibold transition-colors"
+                >
+                  ＋ 建立新活動
+                </button>
+              </div>
+            </div>
+          ) : (
+            selectedEvent && (
+              <>
+                {activeTab === 'control' && (
+                  <div className="space-y-6">
+                    <ControlPanelSection
+                      eventId={selectedEvent.id}
+                      settings={selectedEvent}
+                      aggregates={aggregates}
+                      onUpdateControl={(patch) =>
+                        updateEventControl(selectedEvent.id, patch)
+                      }
+                    />
+                    <ResetSection
+                      eventTitle={selectedEvent.eventTitle}
+                      totalBallots={ballots.length}
+                      onReset={() => resetEventVotes(selectedEvent.id)}
+                      onSeedVotes={(count) =>
+                        seedEventSimulatedVotes(
+                          selectedEvent.id,
+                          selectedEvent,
+                          count
+                        )
+                      }
+                      onDeleteEvent={async () => {
+                        await deleteEvent(selectedEvent.id);
+                        setSearchParams({}, { replace: true });
+                      }}
+                    />
+                  </div>
+                )}
 
-              {activeTab === 'editor' && (
-                <RoundEditorSection
-                  settings={effectiveSettings}
-                  aggregates={aggregates}
-                  onSave={saveEventSettings}
-                  onDirtyChange={setEditorDirty}
-                />
-              )}
+                {activeTab === 'editor' && (
+                  <RoundEditorSection
+                    key={selectedEvent.id}
+                    settings={selectedEvent}
+                    aggregates={aggregates}
+                    onSave={(next) => saveEventSettings(selectedEvent.id, next)}
+                    onDirtyChange={setEditorDirty}
+                  />
+                )}
 
-              {activeTab === 'qr' && (
-                <QrCodeSection eventTitle={effectiveSettings.eventTitle} />
-              )}
+                {activeTab === 'qr' && (
+                  <QrCodeSection
+                    eventId={selectedEvent.id}
+                    eventTitle={selectedEvent.eventTitle}
+                  />
+                )}
 
-              {activeTab === 'analytics' && (
-                <AnalyticsSection
-                  settings={effectiveSettings}
-                  ballots={ballots}
-                  aggregates={aggregates}
-                />
-              )}
-            </>
+                {activeTab === 'analytics' && (
+                  <AnalyticsSection
+                    key={selectedEvent.id}
+                    settings={selectedEvent}
+                    ballots={ballots}
+                    aggregates={aggregates}
+                  />
+                )}
+              </>
+            )
           )}
         </main>
 
@@ -284,9 +449,19 @@ export function AdminPage() {
           GhostVote · {__APP_VERSION__}
         </footer>
 
+        <CreateEventModal
+          open={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          existingEvents={events ?? []}
+          onCreate={async (eventId, nextSettings, setAsActive) => {
+            await createEvent(eventId, nextSettings, setAsActive);
+            commitSelectEvent(eventId);
+          }}
+        />
+
         <GlassModal
-          open={pendingTab !== null}
-          onClose={() => setPendingTab(null)}
+          open={pendingSwitch !== null}
+          onClose={() => setPendingSwitch(null)}
           borderClass="border-[#D4A459]/45"
         >
           <div className="space-y-4">
@@ -294,12 +469,12 @@ export function AdminPage() {
               尚有未儲存的活動設定
             </h3>
             <p className="text-xs text-[#A5A29A] leading-relaxed">
-              切換分頁會遺失剛才尚未儲存的修改。建議先按取消並點擊底部「儲存設定並同步至全場」。
+              切換頁面或切換活動會遺失剛才尚未儲存的修改。建議先按取消並點擊底部「儲存設定並同步至全場」。
             </p>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setPendingTab(null)}
+                onClick={() => setPendingSwitch(null)}
                 className="py-3 rounded-xl glass-pill hover:bg-white/[0.08] text-sm font-medium"
               >
                 留下來儲存
@@ -307,11 +482,14 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (pendingTab) {
+                  if (pendingSwitch?.kind === 'tab') {
                     setEditorDirty(false);
-                    setActiveTab(pendingTab);
+                    setActiveTab(pendingSwitch.tab);
+                  } else if (pendingSwitch?.kind === 'event') {
+                    setEditorDirty(false);
+                    commitSelectEvent(pendingSwitch.eventId);
                   }
-                  setPendingTab(null);
+                  setPendingSwitch(null);
                 }}
                 className="py-3 rounded-xl bg-[#D4A459] hover:bg-[#DFB26B] text-[#131312] text-sm font-semibold"
               >

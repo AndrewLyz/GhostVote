@@ -49,6 +49,13 @@ export interface EventSettings {
   rounds: RoundConfig[];
 }
 
+export interface EventRecord extends EventSettings {
+  id: string;
+  isActive: boolean;
+  createdAt: number | null;
+  updatedAt: number | null;
+}
+
 /** categoryId -> chosen optionIds (length === category.maxVotes) */
 export type RoundSelections = Record<string, string[]>;
 

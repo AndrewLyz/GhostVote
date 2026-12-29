@@ -4,7 +4,7 @@
 
 - **前端技術**：React 19 + TypeScript + Vite + Tailwind CSS v4 + `HashRouter`（相容 GitHub Pages SPA 路由）
 - **後端與同步**：Firebase Anonymous Auth + Email/Password Admin Auth + Cloud Firestore（`runTransaction` 原子寫入）
-- **領域文件**：[GLOSSARY.md](./GLOSSARY.md) · [ADR-0001 權限與隱私隔離](./docs/adr/0001-admin-auth-for-ballot-privacy.md) · [ADR-0002 票軌與統計分離](./docs/adr/0002-split-ballots-and-aggregates.md)
+- **領域文件**：[GLOSSARY.md](./GLOSSARY.md) · [ADR-0001 權限與隱私隔離](./docs/adr/0001-admin-auth-for-ballot-privacy.md) · [ADR-0002 票軌與統計分離](./docs/adr/0002-split-ballots-and-aggregates.md) · [ADR-0003 多活動子集合隔離](./docs/adr/0003-multi-event-subcollections.md)
 
 ---
 
@@ -12,9 +12,9 @@
 
 | 路由 | 用途 | 說明 |
 | --- | --- | --- |
-| `/#/` | 手機端投票頁 | 自動背景匿名登入，依主持人切換即時同步輪次、子題與開票結果；頁尾顯示本人匿名代號（如 `P-A3F9`） |
-| `/#/results` | 投影看板頁 | 適合現場大螢幕全螢幕投影：投票中顯示共用 QR Code 與即時投票人數；開票時支援全部揭曉或 3-2-1 逐項倒數翻牌動畫 |
-| `/#/admin` | 主持人後台 | 雙重驗證（`VITE_ADMIN_PASSWORD` + Firebase 主持人帳號），提供多輪多子題編輯器、QR Code 下載、即時控場、交叉分析、CSV 匯出與一鍵重置 |
+| `/#/?event=<eventId>` | 手機端投票頁 | 自動背景匿名登入，支援 `?event=<eventId>`（亦相容 `/?event=<eventId>`），未帶參數時自動載入預設（`isActive`）或最新活動 |
+| `/#/results?event=<eventId>` | 投影看板頁 | 適合現場大螢幕投影：投票中顯示該活動專屬 QR Code 與即時人數；開票支援跨輪合併直條圖、懸念唱票／模擬選舉隨機唱票與開完切換各輪 |
+| `/#/admin` | 主持人後台 | Firebase 主持人登入，支援多活動建立（可複製現有活動輪次）、切換預設活動、專屬 PNG/SVG QR Code、即時控場、交叉分析、CSV 匯出、模擬票數與刪除活動 |
 
 ---
 

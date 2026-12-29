@@ -13,10 +13,8 @@ import {
   Users,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../services/firebase';
-import {
-  subscribeAllAggregates,
-  subscribeEventSettings,
-} from '../services/voteRepository';
+import { subscribeAllAggregates } from '../services/voteRepository';
+import { useResolvedEvent } from '../hooks/useResolvedEvent';
 import {
   buildRevealGroups,
   getVisibleRevealGroups,
@@ -26,15 +24,17 @@ import {
   resolveStepData,
 } from '../domain/reveal';
 import { getToneTokens } from '../domain/theme';
-import type { EventSettings, RoundAggregate } from '../domain/types';
+import type { RoundAggregate } from '../domain/types';
 import { getVotingUrl } from '../utils/url';
+import { EventNotFoundNotice } from '../components/EventNotFoundNotice';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
 import { TallyResultCard } from '../components/TallyResultCard';
 
 export function ResultsPage() {
-  const [settings, setSettings] = useState<EventSettings | null | undefined>(
-    undefined
-  );
+  const resolved = useResolvedEvent();
+  const settings = resolved.event;
+  const eventId = resolved.eventId;
+
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
   );
@@ -68,15 +68,12 @@ export function ResultsPage() {
   };
 
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
-
-    const unsubSettings = subscribeEventSettings((data) => setSettings(data));
-    const unsubAggs = subscribeAllAggregates((data) => setAggregates(data));
-    return () => {
-      unsubSettings();
-      unsubAggs();
-    };
-  }, []);
+    if (!eventId || !isFirebaseConfigured) {
+      setAggregates({});
+      return;
+    }
+    return subscribeAllAggregates(eventId, (data) => setAggregates(data));
+  }, [eventId]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -156,7 +153,7 @@ export function ResultsPage() {
     settings?.revealedStep,
   ]);
 
-  const votingUrl = useMemo(() => getVotingUrl(), []);
+  const votingUrl = useMemo(() => getVotingUrl(eventId), [eventId]);
 
   const canFullscreen = useMemo(() => {
     if (typeof document === 'undefined') return false;
@@ -199,7 +196,16 @@ export function ResultsPage() {
     return <FirebaseSetupNotice />;
   }
 
-  if (settings === undefined) {
+  if (resolved.status === 'not_found' && resolved.requestedEventId) {
+    return (
+      <EventNotFoundNotice
+        requestedEventId={resolved.requestedEventId}
+        targetRoute="/results"
+      />
+    );
+  }
+
+  if (resolved.status === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center gap-3 text-[#A5A29A]">
         <Loader2 className="w-7 h-7 animate-spin text-[#74A07D]" />
@@ -208,7 +214,7 @@ export function ResultsPage() {
     );
   }
 
-  if (settings === null || settings.rounds.length === 0) {
+  if (!settings || settings.rounds.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center p-8 text-center">
         <div className="space-y-3">

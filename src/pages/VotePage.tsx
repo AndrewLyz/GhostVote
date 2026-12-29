@@ -20,10 +20,10 @@ import {
 } from '../services/firebase';
 import {
   subscribeAllAggregates,
-  subscribeEventSettings,
   subscribeUserBallot,
   submitRoundBallot,
 } from '../services/voteRepository';
+import { useResolvedEvent } from '../hooks/useResolvedEvent';
 import {
   generateAnonymousCode,
   getLockingCategoryLabel,
@@ -41,10 +41,10 @@ import { getToneTokens } from '../domain/theme';
 import type {
   Ballot,
   CategoryConfig,
-  EventSettings,
   RoundAggregate,
   RoundSelections,
 } from '../domain/types';
+import { EventNotFoundNotice } from '../components/EventNotFoundNotice';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
 import { GlassModal } from '../components/GlassModal';
 import { ResultBarList } from '../components/ResultBarList';
@@ -52,9 +52,10 @@ import { ResultBarList } from '../components/ResultBarList';
 export function VotePage() {
   const [uid, setUid] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<EventSettings | null | undefined>(
-    undefined
-  );
+  const resolved = useResolvedEvent();
+  const settings = resolved.event;
+  const eventId = resolved.eventId;
+
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
@@ -91,30 +92,33 @@ export function VotePage() {
       }
     });
 
-    const unsubSettings = subscribeEventSettings(
-      (data) => setSettings(data),
-      (err) => setAuthError(err.message)
-    );
+    return () => {
+      cancelled = true;
+      unsubAuth();
+    };
+  }, []);
 
-    const unsubAggregates = subscribeAllAggregates(
+  useEffect(() => {
+    if (!eventId || !isFirebaseConfigured) {
+      setAggregates({});
+      return;
+    }
+    return subscribeAllAggregates(
+      eventId,
       (data) => setAggregates(data),
       () => {
         // Aggregates errors are non-fatal during voting phase
       }
     );
-
-    return () => {
-      cancelled = true;
-      unsubAuth();
-      unsubSettings();
-      unsubAggregates();
-    };
-  }, []);
+  }, [eventId]);
 
   useEffect(() => {
-    if (!uid || !isFirebaseConfigured) return;
-    return subscribeUserBallot(uid, (data) => setBallot(data));
-  }, [uid]);
+    if (!eventId || !uid || !isFirebaseConfigured) {
+      setBallot(null);
+      return;
+    }
+    return subscribeUserBallot(eventId, uid, (data) => setBallot(data));
+  }, [eventId, uid]);
 
   const currentRound = settings?.rounds[settings.currentRoundIndex];
   const currentRoundId = currentRound?.id;
@@ -210,12 +214,14 @@ export function VotePage() {
     return <FirebaseSetupNotice />;
   }
 
-  if (authError) {
+  const combinedError = authError ?? resolved.error;
+
+  if (combinedError) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="max-w-sm w-full glass-card border-[#D67A6A]/40 rounded-2xl p-6 text-center space-y-3">
           <p className="text-[#E59789] font-medium">連線發生問題</p>
-          <p className="text-sm text-[#A5A29A]">{authError}</p>
+          <p className="text-sm text-[#A5A29A]">{combinedError}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
@@ -228,7 +234,16 @@ export function VotePage() {
     );
   }
 
-  if (!uid || settings === undefined) {
+  if (resolved.status === 'not_found' && resolved.requestedEventId) {
+    return (
+      <EventNotFoundNotice
+        requestedEventId={resolved.requestedEventId}
+        targetRoute="/"
+      />
+    );
+  }
+
+  if (!uid || resolved.status === 'loading') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-[#A5A29A]">
         <Loader2 className="w-6 h-6 animate-spin text-[#74A07D]" />
@@ -237,7 +252,7 @@ export function VotePage() {
     );
   }
 
-  if (settings === null || settings.rounds.length === 0) {
+  if (!settings || settings.rounds.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="max-w-sm w-full glass-card rounded-2xl p-8 text-center space-y-3">
@@ -307,11 +322,11 @@ export function VotePage() {
   };
 
   const handleConfirmSubmit = async () => {
-    if (!currentRound || !uid || submitting) return;
+    if (!eventId || !currentRound || !uid || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await submitRoundBallot(uid, currentRound.id, selections);
+      await submitRoundBallot(eventId, uid, currentRound.id, selections);
       setConfirmOpen(false);
     } catch (err) {
       setSubmitError(

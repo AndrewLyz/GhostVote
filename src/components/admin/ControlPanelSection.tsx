@@ -41,12 +41,14 @@ type ControlPatch = Partial<
 >;
 
 interface ControlPanelSectionProps {
+  eventId: string;
   settings: EventSettings;
   aggregates: Record<string, RoundAggregate>;
   onUpdateControl: (patch: ControlPatch) => Promise<void>;
 }
 
 export function ControlPanelSection({
+  eventId,
   settings,
   aggregates,
   onUpdateControl,
@@ -124,7 +126,7 @@ export function ControlPanelSection({
             </p>
           </div>
           <a
-            href={getAppRouteUrl('/results')}
+            href={getAppRouteUrl('/results', eventId)}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl glass-pill hover:bg-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition-colors"

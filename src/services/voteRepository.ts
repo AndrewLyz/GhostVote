@@ -1,6 +1,8 @@
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   getDocs,
   increment,
   onSnapshot,
@@ -22,6 +24,7 @@ import {
 } from '../domain/voting';
 import type {
   Ballot,
+  EventRecord,
   EventSettings,
   Phase,
   RevealMode,
@@ -52,7 +55,7 @@ function parseSettings(data: DocumentData): EventSettings {
   const revealMode = (data.revealMode as RevealMode) ?? 'step';
   const revealScope: RevealScope =
     (data.revealScope as RevealScope) ??
-    (revealMode === 'all' ? 'all' : 'category');
+    (revealMode === 'all' ? 'all' : 'combined-category');
   const revealStyle: RevealStyle =
     (data.revealStyle as RevealStyle) ?? 'countdown';
 
@@ -66,6 +69,16 @@ function parseSettings(data: DocumentData): EventSettings {
     revealStyle,
     revealedStep: typeof data.revealedStep === 'number' ? data.revealedStep : 0,
     rounds: Array.isArray(data.rounds) ? data.rounds : [],
+  };
+}
+
+function parseEventRecord(id: string, data: DocumentData): EventRecord {
+  return {
+    id,
+    ...parseSettings(data),
+    isActive: Boolean(data.isActive),
+    createdAt: parseTimestamp(data.createdAt),
+    updatedAt: parseTimestamp(data.updatedAt),
   };
 }
 
@@ -90,12 +103,33 @@ function parseAggregate(roundId: string, data: DocumentData): RoundAggregate {
   };
 }
 
-export function subscribeEventSettings(
-  onData: (settings: EventSettings | null) => void,
+export function subscribeEventsList(
+  onData: (events: EventRecord[]) => void,
   onError?: (err: Error) => void
 ): () => void {
   const firestore = requireDb();
-  const ref = doc(firestore, 'config', 'settings');
+  const colRef = collection(firestore, 'events');
+  return onSnapshot(
+    colRef,
+    (snap) => {
+      const list: EventRecord[] = [];
+      snap.forEach((docSnap) => {
+        list.push(parseEventRecord(docSnap.id, docSnap.data()));
+      });
+      list.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+      onData(list);
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export function subscribeEvent(
+  eventId: string,
+  onData: (event: EventRecord | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const firestore = requireDb();
+  const ref = doc(firestore, 'events', eventId);
   return onSnapshot(
     ref,
     (snap) => {
@@ -103,19 +137,20 @@ export function subscribeEventSettings(
         onData(null);
         return;
       }
-      onData(parseSettings(snap.data()));
+      onData(parseEventRecord(snap.id, snap.data()));
     },
     (err) => onError?.(err)
   );
 }
 
 export function subscribeUserBallot(
+  eventId: string,
   uid: string,
   onData: (ballot: Ballot | null) => void,
   onError?: (err: Error) => void
 ): () => void {
   const firestore = requireDb();
-  const ref = doc(firestore, 'ballots', uid);
+  const ref = doc(firestore, 'events', eventId, 'ballots', uid);
   return onSnapshot(
     ref,
     (snap) => {
@@ -130,11 +165,12 @@ export function subscribeUserBallot(
 }
 
 export function subscribeAllAggregates(
+  eventId: string,
   onData: (aggregates: Record<string, RoundAggregate>) => void,
   onError?: (err: Error) => void
 ): () => void {
   const firestore = requireDb();
-  const colRef = collection(firestore, 'aggregates');
+  const colRef = collection(firestore, 'events', eventId, 'aggregates');
   return onSnapshot(
     colRef,
     (snap) => {
@@ -149,11 +185,12 @@ export function subscribeAllAggregates(
 }
 
 export function subscribeAllBallots(
+  eventId: string,
   onData: (ballots: Ballot[]) => void,
   onError?: (err: Error) => void
 ): () => void {
   const firestore = requireDb();
-  const colRef = collection(firestore, 'ballots');
+  const colRef = collection(firestore, 'events', eventId, 'ballots');
   return onSnapshot(
     colRef,
     (snap) => {
@@ -168,6 +205,7 @@ export function subscribeAllBallots(
 }
 
 export async function submitRoundBallot(
+  eventId: string,
   uid: string,
   roundId: string,
   selections: RoundSelections
@@ -176,22 +214,22 @@ export async function submitRoundBallot(
   const activeUser = auth?.currentUser ?? (await ensureAnonymousSignIn());
   const effectiveUid = activeUser.uid || uid;
 
-  const settingsRef = doc(firestore, 'config', 'settings');
-  const ballotRef = doc(firestore, 'ballots', effectiveUid);
-  const aggregateRef = doc(firestore, 'aggregates', roundId);
+  const eventRef = doc(firestore, 'events', eventId);
+  const ballotRef = doc(firestore, 'events', eventId, 'ballots', effectiveUid);
+  const aggregateRef = doc(firestore, 'events', eventId, 'aggregates', roundId);
 
   await runTransaction(firestore, async (tx) => {
-    const [settingsSnap, ballotSnap, aggregateSnap] = await Promise.all([
-      tx.get(settingsRef),
+    const [eventSnap, ballotSnap, aggregateSnap] = await Promise.all([
+      tx.get(eventRef),
       tx.get(ballotRef),
       tx.get(aggregateRef),
     ]);
 
-    if (!settingsSnap.exists()) {
-      throw new Error('活動尚未由主持人初始化設定。');
+    if (!eventSnap.exists()) {
+      throw new Error('找不到此活動，請確認活動連結是否正確。');
     }
 
-    const settings = parseSettings(settingsSnap.data());
+    const settings = parseSettings(eventSnap.data());
     const existingBallot = ballotSnap.exists()
       ? parseBallot(effectiveUid, ballotSnap.data())
       : null;
@@ -243,18 +281,79 @@ export async function submitRoundBallot(
   });
 }
 
+export async function createEvent(
+  eventId: string,
+  settings: EventSettings,
+  setAsActive: boolean
+): Promise<string> {
+  const firestore = requireDb();
+  const ref = doc(firestore, 'events', eventId);
+  const existing = await getDoc(ref);
+  if (existing.exists()) {
+    throw new Error(`活動代碼「${eventId}」已經存在，請改用其他代碼。`);
+  }
+
+  if (setAsActive) {
+    const allSnap = await getDocs(collection(firestore, 'events'));
+    const batch = writeBatch(firestore);
+    allSnap.docs.forEach((d) => {
+      if (d.data().isActive) {
+        batch.update(d.ref, { isActive: false });
+      }
+    });
+    batch.set(ref, {
+      ...settings,
+      isActive: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } else {
+    await setDoc(ref, {
+      ...settings,
+      isActive: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  return eventId;
+}
+
+export async function setActiveEvent(eventId: string): Promise<void> {
+  const firestore = requireDb();
+  const allSnap = await getDocs(collection(firestore, 'events'));
+  const batch = writeBatch(firestore);
+  allSnap.docs.forEach((d) => {
+    const shouldBeActive = d.id === eventId;
+    if (Boolean(d.data().isActive) !== shouldBeActive) {
+      batch.update(d.ref, {
+        isActive: shouldBeActive,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  });
+  await batch.commit();
+}
+
 export async function saveEventSettings(
+  eventId: string,
   settings: EventSettings
 ): Promise<void> {
   const firestore = requireDb();
-  const ref = doc(firestore, 'config', 'settings');
-  await setDoc(ref, {
-    ...settings,
-    updatedAt: serverTimestamp(),
-  });
+  const ref = doc(firestore, 'events', eventId);
+  await setDoc(
+    ref,
+    {
+      ...settings,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
 }
 
 export async function updateEventControl(
+  eventId: string,
   patch: Partial<
     Pick<
       EventSettings,
@@ -268,16 +367,21 @@ export async function updateEventControl(
   >
 ): Promise<void> {
   const firestore = requireDb();
-  const ref = doc(firestore, 'config', 'settings');
+  const ref = doc(firestore, 'events', eventId);
   await updateDoc(ref, {
     ...patch,
     updatedAt: serverTimestamp(),
   });
 }
 
-async function deleteCollectionInBatches(collectionName: string): Promise<void> {
+async function deleteSubcollectionInBatches(
+  eventId: string,
+  subcollectionName: 'ballots' | 'aggregates'
+): Promise<void> {
   const firestore = requireDb();
-  const snap = await getDocs(collection(firestore, collectionName));
+  const snap = await getDocs(
+    collection(firestore, 'events', eventId, subcollectionName)
+  );
   const docs = snap.docs;
   const chunkSize = 400;
 
@@ -288,20 +392,30 @@ async function deleteCollectionInBatches(collectionName: string): Promise<void> 
   }
 }
 
-export async function resetAllVotes(): Promise<void> {
+export async function resetEventVotes(eventId: string): Promise<void> {
   await Promise.all([
-    deleteCollectionInBatches('ballots'),
-    deleteCollectionInBatches('aggregates'),
+    deleteSubcollectionInBatches(eventId, 'ballots'),
+    deleteSubcollectionInBatches(eventId, 'aggregates'),
   ]);
 
-  await updateEventControl({
+  await updateEventControl(eventId, {
     phase: 'voting',
     currentRoundIndex: 0,
     revealedStep: 0,
   });
 }
 
-export async function seedSimulatedVotes(
+export async function deleteEvent(eventId: string): Promise<void> {
+  const firestore = requireDb();
+  await Promise.all([
+    deleteSubcollectionInBatches(eventId, 'ballots'),
+    deleteSubcollectionInBatches(eventId, 'aggregates'),
+  ]);
+  await deleteDoc(doc(firestore, 'events', eventId));
+}
+
+export async function seedEventSimulatedVotes(
+  eventId: string,
   settings: EventSettings,
   voterCount: number
 ): Promise<number> {
@@ -311,12 +425,11 @@ export async function seedSimulatedVotes(
     voterCount
   );
 
-  // Write simulated ballots in chunks
   const chunkSize = 350;
   for (let i = 0; i < ballots.length; i += chunkSize) {
     const batch = writeBatch(firestore);
     ballots.slice(i, i + chunkSize).forEach((b) => {
-      batch.set(doc(firestore, 'ballots', b.uid), {
+      batch.set(doc(firestore, 'events', eventId, 'ballots', b.uid), {
         anonymousCode: b.anonymousCode,
         rounds: b.rounds,
         updatedAt: serverTimestamp(),
@@ -325,10 +438,9 @@ export async function seedSimulatedVotes(
     await batch.commit();
   }
 
-  // Atomically increment each round's aggregate document
   for (const [roundId, inc] of Object.entries(roundIncrements)) {
     if (inc.voterCount === 0) continue;
-    const aggRef = doc(firestore, 'aggregates', roundId);
+    const aggRef = doc(firestore, 'events', eventId, 'aggregates', roundId);
     await runTransaction(firestore, async (tx) => {
       const snap = await tx.get(aggRef);
       if (snap.exists()) {
@@ -353,4 +465,19 @@ export async function seedSimulatedVotes(
   }
 
   return ballots.length;
+}
+
+/**
+ * Checks if a legacy single-event `config/settings` document exists, allowing
+ * hosts upgrading from single-event to import their rounds in one click.
+ */
+export async function fetchLegacySingleEvent(): Promise<EventSettings | null> {
+  const firestore = requireDb();
+  try {
+    const snap = await getDoc(doc(firestore, 'config', 'settings'));
+    if (!snap.exists()) return null;
+    return parseSettings(snap.data());
+  } catch {
+    return null;
+  }
 }
