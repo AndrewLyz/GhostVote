@@ -81,6 +81,9 @@ function parseSettings(data: DocumentData): EventSettings {
     revealMode,
     revealScope,
     revealStyle,
+    ...(data.revealChartMode === 'bar' || data.revealChartMode === 'avatar-arena'
+      ? { revealChartMode: data.revealChartMode }
+      : {}),
     revealedStep: typeof data.revealedStep === 'number' ? data.revealedStep : 0,
     rounds: Array.isArray(data.rounds) ? data.rounds : [],
     ...(Array.isArray(data.participants)
@@ -397,6 +400,7 @@ export async function updateEventControl(
       | 'revealMode'
       | 'revealScope'
       | 'revealStyle'
+      | 'revealChartMode'
       | 'revealGroupByOwner'
       | 'revealedStep'
     >

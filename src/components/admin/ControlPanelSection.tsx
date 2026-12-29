@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  BarChart2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -29,6 +30,7 @@ import { getAppRouteUrl } from '../../utils/url';
 import type {
   EventSettings,
   Phase,
+  RevealChartMode,
   RevealScope,
   RevealStyle,
   RoundAggregate,
@@ -47,6 +49,7 @@ type ControlPatch = Partial<
     | 'revealMode'
     | 'revealScope'
     | 'revealStyle'
+    | 'revealChartMode'
     | 'revealGroupByOwner'
     | 'revealedStep'
   >
@@ -85,6 +88,7 @@ export function ControlPanelSection({
   const revealScope = resolveRevealScope(settings);
   const isSingleShot = isSingleShotRevealScope(revealScope);
   const revealStyle: RevealStyle = settings.revealStyle ?? 'countdown';
+  const revealChartMode: RevealChartMode = settings.revealChartMode ?? 'bar';
   const hasOwners = hasAnyOptionOwner(settings.rounds);
   const groupByOwner = resolveGroupByOwner(settings);
   const revealGroups = buildRevealGroups(
@@ -635,6 +639,52 @@ export function ControlPanelSection({
               </div>
               <p className="text-[11px] opacity-75 leading-snug">
                 簡短 3-2-1 視覺倒數後，一次展開最終得票長條圖
+              </p>
+            </button>
+          </div>
+        </div>
+
+        {/* Visual Mode: Vertical Bar Chart vs Avatar Size Arena */}
+        <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
+          <p className="text-xs font-medium text-[#A5A29A]">
+            3. 大螢幕開票視覺模式（即時同步切換）
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => runAction({ revealChartMode: 'bar' })}
+              className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                revealChartMode === 'bar'
+                  ? 'bg-white/[0.07] border-[#74A07D] text-[#F6F5F0]'
+                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <BarChart2 className="w-3.5 h-3.5 text-[#92BD9A]" />
+                直條圖賽跑 ＋ 頒獎台
+              </div>
+              <p className="text-[11px] opacity-75 leading-snug">
+                清楚比較票數差距，附頭像賽跑衝線與冠亞軍 VS 對決
+              </p>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => runAction({ revealChartMode: 'avatar-arena' })}
+              className={`p-3.5 rounded-xl border text-left space-y-1 transition-colors ${
+                revealChartMode === 'avatar-arena'
+                  ? 'bg-white/[0.07] border-[#D67A6A] text-[#F6F5F0]'
+                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.16] text-[#A5A29A]'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Users className="w-3.5 h-3.5 text-[#E59789]" />
+                頭像大小角逐舞台
+              </div>
+              <p className="text-[11px] opacity-75 leading-snug">
+                頭像隨票數即時膨脹縮小爭冠，超車浮上最上層並觸發光環
               </p>
             </button>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  BarChart2,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -31,7 +32,7 @@ import {
   resolveStepData,
 } from '../domain/reveal';
 import { getToneTokens } from '../domain/theme';
-import type { RoundAggregate } from '../domain/types';
+import type { RevealChartMode, RoundAggregate } from '../domain/types';
 import { getVotingUrl } from '../utils/url';
 import { fireStageConfetti, fireWinnerConfetti } from '../utils/confetti';
 import { EventNotFoundNotice } from '../components/EventNotFoundNotice';
@@ -57,6 +58,47 @@ export function ResultsPage() {
   audioRef.current = audio;
   const [volumeOpen, setVolumeOpen] = useState(false);
   const volumePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  const [localChartOverride, setLocalChartOverride] =
+    useState<RevealChartMode | null>(() => {
+      try {
+        const saved = window.localStorage.getItem('ghostvote.chartMode');
+        return saved === 'bar' || saved === 'avatar-arena' ? saved : null;
+      } catch {
+        return null;
+      }
+    });
+  const [lastRemoteChartMode, setLastRemoteChartMode] = useState<
+    RevealChartMode | undefined
+  >(settings?.revealChartMode);
+
+  useEffect(() => {
+    if (settings?.revealChartMode !== lastRemoteChartMode) {
+      setLastRemoteChartMode(settings?.revealChartMode);
+      if (lastRemoteChartMode !== undefined) {
+        setLocalChartOverride(null);
+        try {
+          window.localStorage.removeItem('ghostvote.chartMode');
+        } catch {
+          // Ignore storage failures
+        }
+      }
+    }
+  }, [settings?.revealChartMode, lastRemoteChartMode]);
+
+  const effectiveChartMode: RevealChartMode =
+    localChartOverride ?? settings?.revealChartMode ?? 'bar';
+
+  const toggleChartMode = () => {
+    const next: RevealChartMode =
+      effectiveChartMode === 'bar' ? 'avatar-arena' : 'bar';
+    setLocalChartOverride(next);
+    try {
+      window.localStorage.setItem('ghostvote.chartMode', next);
+    } catch {
+      // Ignore storage failures
+    }
+  };
 
   useEffect(() => {
     if (!volumeOpen) return;
@@ -485,6 +527,35 @@ export function ResultsPage() {
             )}
           </div>
 
+          {settings.phase === 'revealed' && (
+            <button
+              type="button"
+              onClick={toggleChartMode}
+              title={
+                effectiveChartMode === 'avatar-arena'
+                  ? '切換回直條圖檢視'
+                  : '切換至頭像大小角逐模式'
+              }
+              className={`px-2.5 py-2 rounded-xl glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
+                effectiveChartMode === 'avatar-arena'
+                  ? 'text-[var(--tone-coral-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-strong)]'
+              }`}
+            >
+              {effectiveChartMode === 'avatar-arena' ? (
+                <>
+                  <BarChart2 className="w-4 h-4" />
+                  <span className="hidden sm:inline">直條圖</span>
+                </>
+              ) : (
+                <>
+                  <Users className="w-4 h-4" />
+                  <span className="hidden sm:inline">頭像角逐</span>
+                </>
+              )}
+            </button>
+          )}
+
           {settings.phase === 'revealed' && tallyRunning && (
             <button
               type="button"
@@ -705,7 +776,11 @@ export function ResultsPage() {
                             ? 'compact'
                             : 'projector'
                         }
-                        chartVariant="vertical"
+                        chartVariant={
+                          effectiveChartMode === 'avatar-arena'
+                            ? 'avatar-arena'
+                            : 'vertical'
+                        }
                         showOwnerInLabel
                         participantAvatars={settings.participantAvatars}
                         animationKey={`review-${reviewRound.id}-${cat.id}`}
@@ -890,7 +965,11 @@ export function ResultsPage() {
                                   ? 'compact'
                                   : 'projector'
                               }
-                              chartVariant="vertical"
+                              chartVariant={
+                                effectiveChartMode === 'avatar-arena'
+                                  ? 'avatar-arena'
+                                  : 'vertical'
+                              }
                               showOwnerInLabel={!step.isCombined}
                               participantAvatars={settings.participantAvatars}
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
@@ -961,7 +1040,11 @@ export function ResultsPage() {
                               ? 'compact'
                               : 'projector'
                           }
-                          chartVariant="vertical"
+                          chartVariant={
+                            effectiveChartMode === 'avatar-arena'
+                              ? 'avatar-arena'
+                              : 'vertical'
+                          }
                           showOwnerInLabel={!step.isCombined}
                           participantAvatars={settings.participantAvatars}
                           animationKey={`all-${step.stepIndex}`}

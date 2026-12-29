@@ -88,6 +88,9 @@ export function buildNewEventSettings(
     revealMode: cloneFrom.revealMode,
     revealScope: cloneFrom.revealScope,
     revealStyle: cloneFrom.revealStyle,
+    ...(cloneFrom.revealChartMode
+      ? { revealChartMode: cloneFrom.revealChartMode }
+      : {}),
     revealedStep: 0,
     ...(cloneFrom.participants ? { participants: [...cloneFrom.participants] } : {}),
     ...(cloneFrom.participantAvatars

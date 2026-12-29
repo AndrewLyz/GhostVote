@@ -665,6 +665,57 @@
   animation: badgeBob 1.5s ease-in-out infinite;
 }
 
+@keyframes arenaWarmup {
+  0%,
+  100% {
+    transform: scale(0.97) translateY(0);
+  }
+  50% {
+    transform: scale(1.03) translateY(-3px);
+  }
+}
+
+.animate-arena-warmup {
+  animation: arenaWarmup 2.2s ease-in-out infinite;
+}
+
+@keyframes tieWobble {
+  0%,
+  100% {
+    transform: rotate(-3deg) translateX(-2px);
+  }
+  50% {
+    transform: rotate(3deg) translateX(2px);
+  }
+}
+
+.animate-tie-wobble {
+  animation: tieWobble 0.85s ease-in-out infinite;
+}
+
+@keyframes overtakeRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+.animate-overtake-ring {
+  animation: overtakeRing 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:root[data-theme="party"] .gv-arena-avatar {
+  box-shadow: 4px 4px 0px #18181B;
+}
+
+:root[data-theme="neon"] .gv-arena-leader {
+  box-shadow: 0 0 26px -2px var(--accent-sage), 0 0 10px 0 rgba(255, 255, 255, 0.25);
+}
+
 /* Respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -682,8 +733,16 @@
   .animate-plus-one,
   .animate-winner-spring,
   .animate-vs-pulse,
-  .animate-badge-bob {
+  .animate-badge-bob,
+  .animate-arena-warmup,
+  .animate-tie-wobble,
+  .animate-overtake-ring {
     animation: none !important;
+    transition: none !important;
+  }
+
+  .gv-arena-scaler {
+    transform: scale(1) !important;
     transition: none !important;
   }
 

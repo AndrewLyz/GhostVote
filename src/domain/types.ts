@@ -13,6 +13,8 @@ export type RevealScope =
 
 export type RevealStyle = 'countdown' | 'tally' | 'election';
 
+export type RevealChartMode = 'bar' | 'avatar-arena';
+
 export type TallyMode = 'suspense' | 'random';
 
 export interface OptionItem {
@@ -53,6 +55,7 @@ export interface EventSettings {
   revealMode: RevealMode;
   revealScope: RevealScope;
   revealStyle: RevealStyle;
+  revealChartMode?: RevealChartMode;
   revealedStep: number;
   rounds: RoundConfig[];
   participants?: string[];

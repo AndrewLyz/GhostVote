@@ -7,6 +7,7 @@ import type {
   RoundConfig,
   TallyMode,
 } from '../domain/types';
+import { AvatarArenaChart } from './AvatarArenaChart';
 import { ResultBarList } from './ResultBarList';
 import { VerticalBarChart } from './VerticalBarChart';
 
@@ -21,7 +22,7 @@ interface TallyResultCardProps {
   tallyMode?: TallyMode;
   skipSignal: number;
   size?: 'compact' | 'projector';
-  chartVariant?: 'vertical' | 'horizontal';
+  chartVariant?: 'vertical' | 'horizontal' | 'avatar-arena';
   showOwnerInLabel?: boolean;
   participantAvatars?: Record<string, string>;
   animationKey: string;
@@ -144,7 +145,8 @@ export function TallyResultCard({
         aggregate,
         animate ? currentFrame.counts : undefined,
         {
-          preserveOrder: chartVariant === 'vertical',
+          preserveOrder:
+            chartVariant === 'vertical' || chartVariant === 'avatar-arena',
           showOwnerInLabel,
         }
       ),
@@ -197,7 +199,23 @@ export function TallyResultCard({
         </div>
       </div>
 
-      {chartVariant === 'vertical' ? (
+      {chartVariant === 'avatar-arena' ? (
+        <AvatarArenaChart
+          items={ranked}
+          size={size}
+          animationKey={animationKey}
+          liveTally={animate}
+          isFinal={isFinished}
+          scaleMax={finalMaxVotes}
+          lastTickOptionId={
+            animate && !isFinished ? currentFrame.lastOptionId : undefined
+          }
+          tickSequence={currentFrame.openedVotes}
+          categoryLabel={categoryLabel}
+          categoryTone={categoryTone}
+          participantAvatars={participantAvatars}
+        />
+      ) : chartVariant === 'vertical' ? (
         <VerticalBarChart
           items={ranked}
           size={size}
