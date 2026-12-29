@@ -285,8 +285,8 @@ export function AdminPage() {
 
         {/* Navigation Tabs */}
         {selectedEvent && (
-          <nav className="border-b border-white/[0.07] px-4 sm:px-6 bg-[#181816]/80">
-            <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto no-scrollbar">
+          <nav className="border-b border-white/[0.07] px-2 sm:px-6 bg-[#181816]/80">
+            <div className="max-w-5xl mx-auto grid grid-cols-4 sm:flex sm:gap-1">
               {(
                 [
                   { id: 'control', label: '現場控場', icon: Sliders },
@@ -299,20 +299,22 @@ export function AdminPage() {
                   key={id}
                   type="button"
                   onClick={() => handleSelectTab(id)}
-                  className={`px-4 py-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+                  className={`px-1.5 sm:px-4 py-3 sm:py-3.5 text-[11px] sm:text-sm font-medium flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 border-b-2 whitespace-nowrap transition-colors ${
                     activeTab === id
                       ? 'border-[#74A07D] text-[#F6F5F0]'
                       : 'border-transparent text-[#A5A29A] hover:text-[#EEEDE8]'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                  {id === 'editor' && editorDirty && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-[#D4A459]"
-                      title="尚有未儲存變更"
-                    />
-                  )}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="inline-flex items-center gap-1">
+                    {label}
+                    {id === 'editor' && editorDirty && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#D4A459]"
+                        title="尚有未儲存變更"
+                      />
+                    )}
+                  </span>
                 </button>
               ))}
             </div>

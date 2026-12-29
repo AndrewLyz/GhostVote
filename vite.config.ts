@@ -5,19 +5,25 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 function resolveAppVersion(): string {
-  const pkgVersion = process.env.npm_package_version ?? '1.0.0';
   let sha = 'dev';
+  let commitCount = '0';
   try {
     sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    commitCount = execSync('git rev-list --count HEAD', {
+      encoding: 'utf8',
+    }).trim();
   } catch {
     sha = process.env.GITHUB_SHA?.slice(0, 7) ?? 'local';
   }
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const hh = String(now.getHours()).padStart(2, '0');
-  const min = String(now.getMinutes()).padStart(2, '0');
-  return `v${pkgVersion} · ${sha} · ${mm}/${dd} ${hh}:${min}`;
+  const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  return `v1.${commitCount} · ${sha} · ${taipeiTime}`;
 }
 
 export default defineConfig({
