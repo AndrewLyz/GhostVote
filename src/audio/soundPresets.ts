@@ -199,6 +199,30 @@ export function playTallyTick(theme: EventTheme, progress01: number): void {
 }
 
 /**
+ * 4b. Bubble Clash Overtake (`overtake`):
+ * Playful bouncy bump + rising sparkle swoosh when a contender steals the #1 C-spot!
+ */
+export function playOvertakeClash(theme: EventTheme): void {
+  const inst = audioEngine.getSfxInstruments();
+  if (!inst) return;
+  const now = audioEngine.safeNow();
+
+  // Elastic bump thud
+  inst.kick.triggerAttackRelease('E2', '16n', now, 0.56);
+
+  if (theme === 'minimal') {
+    inst.polyLush.triggerAttackRelease(['G4', 'D5'], '16n', now, 0.42);
+    return;
+  }
+
+  // Upward comedic/party "whoosh-ding!" overtake chime
+  const notes = theme === 'neon' ? ['A4', 'D5', 'F#5'] : ['G4', 'C5', 'E5'];
+  notes.forEach((n, i) => {
+    inst.polyLush.triggerAttackRelease(n, '32n', now + i * 0.045, 0.54);
+  });
+}
+
+/**
  * 5. Projector Transition / Reveal Start:
  * Snappy variety-show drumroll + upbeat brass stab (smoothly leveled).
  */

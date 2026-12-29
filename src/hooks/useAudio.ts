@@ -5,6 +5,7 @@ import { bgmPlayer } from '../audio/musicPresets';
 import {
   playCountdownTick,
   playOptionTap,
+  playOvertakeClash,
   playTallyTick,
   playTransitionDrumroll,
   playVoteSuccess,
@@ -282,6 +283,10 @@ export function useAudio({
     tallyTick: (progress01: number) => {
       if (!effective.sfxEnabled) return;
       playTallyTick(theme, progress01);
+    },
+    overtakeClash: () => {
+      if (!effective.sfxEnabled) return;
+      playOvertakeClash(theme);
     },
     transitionDrumroll: () => {
       if (!effective.sfxEnabled) return;

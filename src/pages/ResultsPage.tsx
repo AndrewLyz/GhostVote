@@ -534,7 +534,7 @@ export function ResultsPage() {
               title={
                 effectiveChartMode === 'avatar-arena'
                   ? '切換回直條圖檢視'
-                  : '切換至頭像大小角逐模式'
+                  : '切換至泡泡大亂鬥（搶 C 位）模式'
               }
               className={`px-2.5 py-2 rounded-xl glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
                 effectiveChartMode === 'avatar-arena'
@@ -549,8 +549,8 @@ export function ResultsPage() {
                 </>
               ) : (
                 <>
-                  <Users className="w-4 h-4" />
-                  <span className="hidden sm:inline">頭像角逐</span>
+                  <Sparkles className="w-4 h-4" />
+                  <span className="hidden sm:inline">泡泡大亂鬥</span>
                 </>
               )}
             </button>
@@ -784,6 +784,8 @@ export function ResultsPage() {
                         showOwnerInLabel
                         participantAvatars={settings.participantAvatars}
                         animationKey={`review-${reviewRound.id}-${cat.id}`}
+                        onOvertake={() => audioRef.current.sfx.overtakeClash()}
+                        onSwitchToBarView={() => setLocalChartOverride('bar')}
                       />
                     </section>
                   ))}
@@ -974,6 +976,12 @@ export function ResultsPage() {
                               participantAvatars={settings.participantAvatars}
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
                               onTick={(p) => audioRef.current.sfx.tallyTick(p)}
+                              onOvertake={() =>
+                                audioRef.current.sfx.overtakeClash()
+                              }
+                              onSwitchToBarView={() =>
+                                setLocalChartOverride('bar')
+                              }
                               onFinished={() =>
                                 handleCardFinished(
                                   `${step.roundId}-${step.categoryId}`,
@@ -1049,6 +1057,8 @@ export function ResultsPage() {
                           participantAvatars={settings.participantAvatars}
                           animationKey={`all-${step.stepIndex}`}
                           onTick={(p) => audioRef.current.sfx.tallyTick(p)}
+                          onOvertake={() => audioRef.current.sfx.overtakeClash()}
+                          onSwitchToBarView={() => setLocalChartOverride('bar')}
                           onFinished={() =>
                             handleCardFinished(
                               `all-${step.stepIndex}`,

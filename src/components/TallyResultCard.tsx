@@ -7,7 +7,7 @@ import type {
   RoundConfig,
   TallyMode,
 } from '../domain/types';
-import { AvatarArenaChart } from './AvatarArenaChart';
+import { BubbleClashStage } from './BubbleClashStage';
 import { ResultBarList } from './ResultBarList';
 import { VerticalBarChart } from './VerticalBarChart';
 
@@ -27,7 +27,9 @@ interface TallyResultCardProps {
   participantAvatars?: Record<string, string>;
   animationKey: string;
   onTick?: (progress01: number) => void;
+  onOvertake?: () => void;
   onFinished?: () => void;
+  onSwitchToBarView?: () => void;
 }
 
 export function TallyResultCard({
@@ -46,7 +48,9 @@ export function TallyResultCard({
   participantAvatars,
   animationKey,
   onTick,
+  onOvertake,
   onFinished,
+  onSwitchToBarView,
 }: TallyResultCardProps) {
   const rawCounts = aggregate?.categories?.[categoryId];
   const countsSignature = useMemo(() => {
@@ -84,7 +88,10 @@ export function TallyResultCard({
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
 
+  const isBubbleMode = chartVariant === 'avatar-arena';
+
   useEffect(() => {
+    if (isBubbleMode) return;
     if (!animate) {
       setFrameIndex(lastIndex);
       return;
@@ -127,11 +134,12 @@ export function TallyResultCard({
   }, [animate, animationKey, lastIndex, timeline]);
 
   useEffect(() => {
+    if (isBubbleMode) return;
     if (skipSignal > 0) {
       setFrameIndex(lastIndex);
       onFinishedRef.current?.();
     }
-  }, [skipSignal, lastIndex]);
+  }, [skipSignal, lastIndex, isBubbleMode]);
 
   const currentFrame = timeline[Math.min(frameIndex, lastIndex)];
   const isFinished = frameIndex >= lastIndex;
@@ -199,21 +207,23 @@ export function TallyResultCard({
         </div>
       </div>
 
-      {chartVariant === 'avatar-arena' ? (
-        <AvatarArenaChart
-          items={ranked}
-          size={size}
-          animationKey={animationKey}
-          liveTally={animate}
-          isFinal={isFinished}
-          scaleMax={finalMaxVotes}
-          lastTickOptionId={
-            animate && !isFinished ? currentFrame.lastOptionId : undefined
-          }
-          tickSequence={currentFrame.openedVotes}
+      {isBubbleMode ? (
+        <BubbleClashStage
+          round={round}
+          categoryId={categoryId}
           categoryLabel={categoryLabel}
           categoryTone={categoryTone}
+          aggregate={aggregate}
+          animate={animate}
+          skipSignal={skipSignal}
+          size={size}
+          showOwnerInLabel={showOwnerInLabel}
           participantAvatars={participantAvatars}
+          animationKey={animationKey}
+          onTick={onTick}
+          onOvertake={onOvertake}
+          onFinished={onFinished}
+          onSwitchToBarView={onSwitchToBarView}
         />
       ) : chartVariant === 'vertical' ? (
         <VerticalBarChart

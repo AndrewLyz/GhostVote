@@ -680,11 +680,11 @@ export function ControlPanelSection({
               }`}
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Users className="w-3.5 h-3.5 text-[#E59789]" />
-                頭像大小角逐舞台
+                <Sparkles className="w-3.5 h-3.5 text-[#E59789]" />
+                泡泡大亂鬥・搶 C 位
               </div>
               <p className="text-[11px] opacity-75 leading-snug">
-                頭像隨票數即時膨脹縮小爭冠，超車浮上最上層並觸發光環
+                2D 物理碰撞推擠搶 C 位、Q 彈果凍膨脹與頻繁反超演出
               </p>
             </button>
           </div>
