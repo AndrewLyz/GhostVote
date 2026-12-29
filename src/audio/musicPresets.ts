@@ -18,15 +18,15 @@ export function getBgmSpec(theme: EventTheme, phase: Phase): ThemeBgmSpec {
   }
   if (theme === 'party') {
     return {
-      bpm: phase === 'revealed' ? 126 : 124,
-      baseVolume: phase === 'closed' ? 0.18 : phase === 'revealed' ? 0.3 : 0.24,
+      bpm: phase === 'revealed' ? 132 : 128,
+      baseVolume: phase === 'closed' ? 0.2 : phase === 'revealed' ? 0.3 : 0.25,
       progression: 'C – G – Am – F',
     };
   }
   // neon
   return {
-    bpm: phase === 'revealed' ? 130 : 128,
-    baseVolume: phase === 'closed' ? 0.19 : phase === 'revealed' ? 0.31 : 0.25,
+    bpm: phase === 'revealed' ? 132 : 130,
+    baseVolume: phase === 'closed' ? 0.2 : phase === 'revealed' ? 0.3 : 0.25,
     progression: 'Dm – Bb – F – C',
   };
 }
@@ -177,16 +177,18 @@ class BgmPlayer {
 
     if (theme === 'party') {
       audioEngine.resetSidechain();
-      inst.chordFilter.frequency.rampTo(phase === 'closed' ? 1050 : 2600, 0.25);
+      inst.chordFilter.frequency.rampTo(phase === 'closed' ? 1200 : 3200, 0.25);
       inst.chords.set({
-        oscillator: { type: 'triangle' },
-        envelope: { attack: 0.012, decay: 0.24, sustain: 0.25, release: 0.32 },
+        oscillator: { type: 'fatsawtooth', count: 2, spread: 10 },
+        envelope: { attack: 0.01, decay: 0.16, sustain: 0.12, release: 0.2 },
       });
       inst.bass.set({
-        oscillator: { type: 'triangle' },
-        filterEnvelope: { baseFrequency: 240, octaves: 2.2 },
+        oscillator: { type: 'sawtooth' },
+        filterEnvelope: { baseFrequency: 260, octaves: 2.5 },
       });
-      inst.arp.dampening = phase === 'revealed' ? 4400 : 3400;
+      inst.leadFilter.frequency.rampTo(3600, 0.2);
+      inst.lead.oscillator.type = 'triangle';
+      inst.arp.dampening = phase === 'revealed' ? 4200 : 3400;
       return;
     }
 
@@ -284,108 +286,113 @@ class BgmPlayer {
   }
 
   // ===========================================================================
-  // 2. PARTY (124–126 BPM) — Bright Funky Pop Groove
-  // Progression: C -> G -> Am -> F (I - V - vi - IV) + Bar 8 Clap Fill
+  // 2. PARTY (128–132 BPM) — High-Energy Variety Show × Disco Funk Party Game!
+  // Progression: C -> G -> Am -> F (I - V - vi - IV)
+  // Features: Catchy 8-bar Mario-Party-style Hook + Octave Disco Bass + Brass Stabs + Tom Fills
   // ===========================================================================
   private scheduleParty(step: number, time: number): void {
     const inst = audioEngine.getBgmInstruments();
     if (!inst) return;
     const bar = Math.floor(step / 16) % 4;
     const pos = step % 16;
-    const isBar8Fill = step >= 112;
+    const isPhraseEnd = step >= 112 || (step >= 48 && step < 64);
 
     const chords = [
       ['C4', 'E4', 'G4'], // C
-      ['G3', 'B3', 'D4'], // G
-      ['A3', 'C4', 'E4'], // Am
-      ['F3', 'A3', 'C4'], // F
+      ['B3', 'D4', 'G4'], // G
+      ['C4', 'E4', 'A4'], // Am
+      ['C4', 'F4', 'A4'], // F
     ];
-    const bassLines = [
-      ['C2', 'G2', 'C3'],
-      ['G2', 'D3', 'G2'],
-      ['A2', 'E3', 'A2'],
-      ['F2', 'C3', 'F2'],
-    ];
-    const arpPools = [
-      ['C5', 'E5', 'G5', 'C6'],
-      ['G4', 'B4', 'D5', 'G5'],
-      ['A4', 'C5', 'E5', 'A5'],
-      ['F4', 'A4', 'C5', 'F5'],
-    ];
+    // Octave-jumping disco bass (low -> high bounce!)
+    const bassLow = ['C2', 'G1', 'A1', 'F1'];
+    const bassHigh = ['C3', 'G2', 'A2', 'F2'];
 
-    // Track 1: Drums
+    // Catchy, upbeat 4-bar party-game melody hook (per 16th step inside each bar)
+    const hookByBar: Record<number, Record<number, string>> = {
+      0: { 0: 'E5', 2: 'G5', 4: 'A5', 6: 'G5', 8: 'C6', 11: 'A5', 14: 'G5' },
+      1: { 0: 'D5', 2: 'G5', 4: 'B5', 6: 'A5', 8: 'G5', 12: 'D5', 14: 'E5' },
+      2: { 0: 'E5', 2: 'A5', 4: 'C6', 6: 'B5', 8: 'A5', 11: 'G5', 14: 'E5' },
+      3: { 0: 'F5', 2: 'A5', 4: 'C6', 6: 'A5', 8: 'G5', 10: 'A5', 12: 'G5', 14: 'E5' },
+    };
+
+    // Track 1: Energetic Disco/Party Drum Kit + Bar 4/8 Tom Fill
     if (this.phase === 'closed') {
-      if (pos === 0 || pos === 8) {
-        inst.kick.triggerAttackRelease('C2', '16n', time, 0.72);
+      if (pos % 4 === 0) {
+        inst.kick.triggerAttackRelease('C2', '16n', time, 0.58);
       }
       if (pos % 2 === 0) {
-        inst.hat.triggerAttackRelease('32n', time, 0.35);
+        inst.hat.triggerAttackRelease('32n', time, 0.32);
       }
     } else {
-      if (pos === 0 || pos === 4 || pos === 8 || pos === 10 || pos === 12) {
-        inst.kick.triggerAttackRelease(
-          'C2',
-          '16n',
-          time,
-          this.phase === 'revealed' ? 0.85 : 0.7
-        );
+      // Punchy four-on-the-floor disco kick
+      if (pos % 4 === 0) {
+        inst.kick.triggerAttackRelease('C2', '16n', time, 0.72);
       }
+      // Snappy party claps on beats 2 & 4
       if (pos === 4 || pos === 12) {
-        inst.clap.triggerAttackRelease(
-          '16n',
-          time,
-          this.phase === 'revealed' ? 0.75 : 0.58
-        );
+        inst.clap.triggerAttackRelease('16n', time, 0.65);
       }
+      // Driving off-beat disco hi-hat
       if (pos % 2 === 0) {
         const isOff = pos % 4 === 2;
-        inst.hat.triggerAttackRelease('32n', time, isOff ? 0.45 : 0.22);
+        inst.hat.triggerAttackRelease('32n', time, isOff ? 0.45 : 0.18);
       }
-      if (isBar8Fill && (pos === 13 || pos === 14 || pos === 15)) {
-        inst.clap.triggerAttackRelease('32n', time, 0.55 + (pos - 13) * 0.12);
+      // Playful descending Tom + Clap fill at end of every 4th bar!
+      if (isPhraseEnd && pos >= 12) {
+        const tomNotes = ['G2', 'F2', 'D2', 'C2'];
+        inst.kick.triggerAttackRelease(tomNotes[pos - 12], '16n', time, 0.64);
       }
     }
 
-    // Track 2: Syncopated Funky Bass
-    if (pos === 0 || pos === 3 || pos === 6 || pos === 10 || pos === 14) {
-      const pool = bassLines[bar];
-      const note =
-        pos === 6 || pos === 14 ? pool[1] : pos === 10 ? pool[2] : pool[0];
-      inst.bass.triggerAttackRelease(note, '16n', time, 0.72);
-    }
-
-    // Track 3: Sunny Pluck Chords
-    if (pos === 0 || pos === 6 || pos === 12) {
-      inst.chords.triggerAttackRelease(
-        chords[bar],
-        pos === 0 ? '4n' : '8n',
+    // Track 2: Bouncy Octave Disco Funk Bass (low on beat, high on off-beat!)
+    if (pos % 2 === 0) {
+      const isOff = pos % 4 === 2;
+      inst.bass.triggerAttackRelease(
+        isOff ? bassHigh[bar] : bassLow[bar],
+        '16n',
         time,
-        0.5
+        isOff ? 0.68 : 0.74
       );
     }
 
-    // Track 4: Playful PluckSynth Arpeggio with organic rests
-    if (this.phase !== 'closed' && pos % 2 === 0) {
-      const skipChance = this.phase === 'revealed' ? 0.12 : 0.28;
-      if (Math.random() > skipChance) {
-        const pool = arpPools[bar];
-        const note =
-          pool[(Math.floor(pos / 2) + (isBar8Fill ? 1 : 0)) % pool.length];
-        inst.arp.triggerAttack(note, time);
+    // Track 3: Syncopated Brass-like Party Stabs (off-beat funky rhythm)
+    if (pos === 2 || pos === 6 || pos === 10 || pos === 14) {
+      inst.chords.triggerAttackRelease(
+        chords[bar],
+        '16n',
+        time,
+        this.phase === 'closed' ? 0.3 : 0.52
+      );
+    }
+
+    // Track 4: Catchy Variety-Show Melody Hook!
+    if (this.phase !== 'closed') {
+      const hookNote = hookByBar[bar]?.[pos];
+      if (hookNote) {
+        inst.lead.triggerAttackRelease(
+          hookNote,
+          pos === 8 ? '8n' : '16n',
+          time,
+          this.phase === 'revealed' ? 0.68 : 0.54
+        );
+      }
+      // Extra sparkle pluck on revealed phase
+      if (this.phase === 'revealed' && (pos === 0 || pos === 8)) {
+        inst.arp.triggerAttack(chords[bar][2], time);
       }
     }
   }
 
   // ===========================================================================
-  // 3. NEON NIGHT (128–130 BPM) — Synthwave / House Stage Pulse + Sidechain Pump
-  // Progression: Dm -> Bb -> F -> C (vi - IV - I - V)
+  // 3. NEON NIGHT (130–132 BPM) — High-Energy EDM / Synthwave Stage Anthem
+  // Progression: Dm -> Bb -> F -> C (vi - IV - I - V) + Sidechain + Catchy EDM Lead
   // ===========================================================================
   private scheduleNeon(step: number, time: number): void {
     const inst = audioEngine.getBgmInstruments();
     if (!inst) return;
     const bar = Math.floor(step / 16) % 4;
     const pos = step % 16;
-    const isBar8Fill = step >= 112;
+    const isPhraseEnd = step >= 112;
 
     const chords = [
       ['D4', 'F4', 'A4'], // Dm
@@ -395,59 +402,66 @@ class BgmPlayer {
     ];
     const bassRoots = ['D2', 'Bb1', 'F2', 'C2'];
     const bassOctaves = ['D3', 'Bb2', 'F3', 'C3'];
-    const leadNotes = ['D5', 'E5', 'F5', 'A5', 'C6'];
 
-    // Track 1: Four-on-the-floor Kick + Sidechain trigger!
+    // Anthemic 4-bar EDM hook
+    const edmLeadByBar: Record<number, Record<number, string>> = {
+      0: { 0: 'A5', 3: 'F5', 6: 'D5', 8: 'A5', 11: 'G5', 14: 'F5' },
+      1: { 0: 'F5', 3: 'D5', 6: 'Bb4', 8: 'F5', 11: 'G5', 14: 'A5' },
+      2: { 0: 'C6', 3: 'A5', 6: 'F5', 8: 'C6', 11: 'Bb5', 14: 'A5' },
+      3: { 0: 'G5', 3: 'E5', 6: 'C5', 8: 'G5', 10: 'A5', 12: 'G5', 14: 'E5' },
+    };
+
+    // Track 1: Four-on-the-floor Club Kick + Sidechain pump + Snare/Clap
     if (pos % 4 === 0 && (this.phase !== 'closed' || pos % 8 === 0)) {
-      inst.kick.triggerAttackRelease('C2', '8n', time, 0.92);
-      audioEngine.triggerSidechainPump(time, 0.2, 0.23);
+      inst.kick.triggerAttackRelease('C2', '8n', time, 0.78);
+      audioEngine.triggerSidechainPump(time, 0.24, 0.22);
     }
     if (this.phase !== 'closed' && (pos === 4 || pos === 12)) {
-      inst.clap.triggerAttackRelease('16n', time, 0.68);
+      inst.clap.triggerAttackRelease('16n', time, 0.64);
     }
     if (this.phase === 'closed' || this.phase === 'revealed' || pos % 2 === 0) {
       const isOff = pos % 4 === 2;
       inst.hat.triggerAttackRelease(
         '32n',
         time,
-        this.phase === 'closed' ? 0.35 : isOff ? 0.5 : 0.2
+        this.phase === 'closed' ? 0.35 : isOff ? 0.48 : 0.18
       );
     }
+    // Bar 8 EDM snare buildup fill
+    if (isPhraseEnd && pos >= 12) {
+      inst.clap.triggerAttackRelease('32n', time, 0.5 + (pos - 12) * 0.08);
+    }
 
-    // Track 2: Sidechain-pumped 8th-note Sawtooth Bassline
+    // Track 2: Sidechain-pumped Driving Club Bass
     if (pos % 2 === 0) {
       const isOff = pos % 4 === 2;
       inst.bass.triggerAttackRelease(
         isOff ? bassOctaves[bar] : bassRoots[bar],
         '16n',
         time,
-        0.78
+        0.72
       );
     }
 
-    // Track 3: Sidechain-pumped Detuned Sawtooth Chords
+    // Track 3: Sidechain-pumped Supersaw Chords
     if (pos === 0 || pos === 8) {
       inst.chords.triggerAttackRelease(
         chords[bar],
         '2n',
         time,
-        this.phase === 'closed' ? 0.38 : 0.58
+        this.phase === 'closed' ? 0.34 : 0.52
       );
     }
 
-    // Track 4: Cyber Arpeggio Lead (with bar-8 sweep variation)
-    if (
-      this.phase !== 'closed' &&
-      (pos === 3 || pos === 6 || pos === 11 || pos === 14)
-    ) {
-      if (this.phase === 'revealed' || Math.random() > 0.24) {
-        const idx =
-          (bar + Math.floor(pos / 3) + (isBar8Fill ? 2 : 0)) % leadNotes.length;
+    // Track 4: Catchy EDM Anthem Lead Hook!
+    if (this.phase !== 'closed') {
+      const leadNote = edmLeadByBar[bar]?.[pos];
+      if (leadNote) {
         inst.lead.triggerAttackRelease(
-          leadNotes[idx],
-          '16n',
+          leadNote,
+          pos === 0 || pos === 8 ? '8n' : '16n',
           time,
-          this.phase === 'revealed' ? 0.68 : 0.45
+          this.phase === 'revealed' ? 0.68 : 0.52
         );
       }
     }

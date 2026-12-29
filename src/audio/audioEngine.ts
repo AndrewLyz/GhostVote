@@ -157,21 +157,29 @@ class AudioEngine {
       wet: 1,
     }).connect(delayReturn);
 
-    // 3. SFX Master Volume Bus (controls BOTH real MP3 SFX and Tone.js synth SFX)
-    const sfxMasterGain = new Tone.Gain(this.sfxUserGain).connect(masterGain);
+    // 3. SFX Master Volume Bus (Warmth filter + Bus Limiter keeps all SFX evenly leveled!)
+    const sfxMasterGain = new Tone.Gain(this.perceptualGain(this.sfxUserGain)).connect(
+      masterGain
+    );
+    const sfxWarmth = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 5400,
+      Q: 0.7,
+    }).connect(sfxMasterGain);
+    const sfxLimiter = new Tone.Limiter(-6).connect(sfxWarmth);
 
-    const sfxBus = new Tone.Gain(0.9).connect(sfxMasterGain);
+    const sfxBus = new Tone.Gain(0.82).connect(sfxLimiter);
     const sfxReverbSend = new Tone.Gain(reduced ? 0.08 : 0.22).connect(reverb);
     sfxBus.connect(sfxReverbSend);
 
-    const sfxLushBus = new Tone.Gain(0.86).connect(sfxMasterGain);
-    const sfxLushReverb = new Tone.Gain(reduced ? 0.14 : 0.42).connect(reverb);
-    const sfxLushDelay = new Tone.Gain(reduced ? 0.0 : 0.28).connect(pingPongDelay);
+    const sfxLushBus = new Tone.Gain(0.8).connect(sfxLimiter);
+    const sfxLushReverb = new Tone.Gain(reduced ? 0.14 : 0.36).connect(reverb);
+    const sfxLushDelay = new Tone.Gain(reduced ? 0.0 : 0.24).connect(pingPongDelay);
     sfxLushBus.connect(sfxLushReverb);
     sfxLushBus.connect(sfxLushDelay);
 
     // Real MP3 SFX bus (direct + tiny room cohesion)
-    const sfxSampleBus = new Tone.Gain(1.0).connect(sfxMasterGain);
+    const sfxSampleBus = new Tone.Gain(0.95).connect(sfxLimiter);
     const sfxSampleReverb = new Tone.Gain(reduced ? 0.0 : 0.1).connect(reverb);
     sfxSampleBus.connect(sfxSampleReverb);
 
@@ -179,82 +187,87 @@ class AudioEngine {
     const bgmDuckGain = new Tone.Gain(this.computeEffectiveBgmGain()).connect(
       masterGain
     );
-    const bgmReverbSend = new Tone.Gain(reduced ? 0.06 : 0.18).connect(reverb);
+    const bgmWarmth = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 6200,
+      Q: 0.7,
+    }).connect(bgmDuckGain);
+    const bgmReverbSend = new Tone.Gain(reduced ? 0.06 : 0.16).connect(reverb);
     bgmDuckGain.connect(bgmReverbSend);
 
-    const bgmBus = new Tone.Gain(1).connect(bgmDuckGain);
+    const bgmBus = new Tone.Gain(1).connect(bgmWarmth);
     const bgmSidechainGain = new Tone.Gain(1).connect(bgmBus);
 
-    // 5. Singleton SFX Instruments Pool (fallback synthesis)
+    // 5. Singleton SFX Instruments Pool (carefully leveled so no SFX jumps in loudness)
     const tapPluck = new Tone.PluckSynth({
-      attackNoise: 1.1,
-      dampening: 3800,
-      resonance: 0.88,
+      attackNoise: 0.9,
+      dampening: 3200,
+      resonance: 0.85,
     }).connect(sfxBus);
-    tapPluck.volume.value = -4;
+    tapPluck.volume.value = -8;
 
     const tapSynth = new Tone.Synth({
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.005, decay: 0.08, sustain: 0.0, release: 0.06 },
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.005, decay: 0.09, sustain: 0.0, release: 0.06 },
     }).connect(sfxBus);
-    tapSynth.volume.value = -8;
+    tapSynth.volume.value = -9;
 
     const polyLush = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: 'triangle' },
-      envelope: { attack: 0.012, decay: 0.28, sustain: 0.15, release: 0.65 },
+      envelope: { attack: 0.01, decay: 0.24, sustain: 0.18, release: 0.55 },
     }).connect(sfxLushBus);
     polyLush.maxPolyphony = 12;
-    polyLush.volume.value = -7;
+    polyLush.volume.value = -9;
 
     const fanfareFilter = new Tone.Filter({
       type: 'lowpass',
-      frequency: 3400,
-      Q: 1.5,
+      frequency: 3100,
+      Q: 1.2,
     }).connect(sfxLushBus);
     const fanfareBrass = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'fatsawtooth', count: 2, spread: 16 },
-      envelope: { attack: 0.02, decay: 0.25, sustain: 0.55, release: 0.9 },
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 14 },
+      envelope: { attack: 0.018, decay: 0.22, sustain: 0.5, release: 0.75 },
     }).connect(fanfareFilter);
     fanfareBrass.maxPolyphony = 10;
-    fanfareBrass.volume.value = -9;
+    fanfareBrass.volume.value = -11;
 
     const kick = new Tone.MembraneSynth({
-      pitchDecay: 0.045,
-      octaves: 5,
-      envelope: { attack: 0.004, decay: 0.22, sustain: 0, release: 0.08 },
+      pitchDecay: 0.04,
+      octaves: 4,
+      envelope: { attack: 0.004, decay: 0.18, sustain: 0, release: 0.07 },
     }).connect(sfxBus);
-    kick.volume.value = -4;
+    kick.volume.value = -9;
 
     const metal = new Tone.MetalSynth({
-      envelope: { attack: 0.002, decay: 0.12, release: 0.05 },
+      envelope: { attack: 0.002, decay: 0.09, release: 0.04 },
       harmonicity: 5.1,
-      modulationIndex: 28,
-      resonance: 3400,
-      octaves: 1.2,
+      modulationIndex: 22,
+      resonance: 2600,
+      octaves: 1.0,
     }).connect(sfxBus);
-    metal.volume.value = -16;
+    metal.volume.value = -19;
 
     const noiseFilter = new Tone.Filter({
       type: 'bandpass',
-      frequency: 1600,
-      Q: 1.4,
+      frequency: 1500,
+      Q: 1.3,
     }).connect(sfxLushBus);
     const noisePop = new Tone.NoiseSynth({
       noise: { type: 'white' },
-      envelope: { attack: 0.004, decay: 0.14, sustain: 0, release: 0.05 },
+      envelope: { attack: 0.004, decay: 0.12, sustain: 0, release: 0.05 },
     }).connect(noiseFilter);
-    noisePop.volume.value = -7;
+    noisePop.volume.value = -12;
 
     const riserFilter = new Tone.Filter({
       type: 'bandpass',
       frequency: 500,
-      Q: 2.8,
+      Q: 2.2,
     }).connect(sfxLushBus);
     const riserSynth = new Tone.NoiseSynth({
       noise: { type: 'pink' },
-      envelope: { attack: 0.12, decay: 0.52, sustain: 0, release: 0.08 },
+      envelope: { attack: 0.12, decay: 0.5, sustain: 0, release: 0.08 },
     }).connect(riserFilter);
-    riserSynth.volume.value = -10;
+    riserSynth.volume.value = -13;
 
     // 6. Singleton BGM Instruments Pool (fallback synthesis)
     const bgmKick = new Tone.MembraneSynth({
@@ -571,10 +584,16 @@ class AudioEngine {
     this.unlockListeners.forEach((cb) => cb(state));
   }
 
+  /** Perceptual volume curve so 0–100% sliders feel smooth and even to human ears */
+  private perceptualGain(linear01: number): number {
+    const clamped = Math.max(0, Math.min(1, linear01));
+    return Math.pow(clamped, 1.55);
+  }
+
   private computeEffectiveBgmGain(): number {
-    // Real MP3 tracks are typically louder than our gentle synth pads, so scale comfortably
     const multiplier = this.isSampleBgmActive ? 0.65 : 1.0;
-    return Math.max(0, Math.min(0.85, this.bgmThemeBase * (this.bgmUserGain / 0.6) * multiplier));
+    const scaled = this.perceptualGain(this.bgmUserGain) / this.perceptualGain(0.6);
+    return Math.max(0, Math.min(0.75, this.bgmThemeBase * scaled * multiplier));
   }
 
   private applyBgmGain(rampSec = 0.2): void {
@@ -586,7 +605,10 @@ class AudioEngine {
   public setSfxVolume(volumePercent: number): void {
     this.sfxUserGain = Math.max(0, Math.min(1, volumePercent / 100));
     if (this.sfxMasterGain) {
-      this.sfxMasterGain.gain.rampTo(this.sfxUserGain, 0.08);
+      this.sfxMasterGain.gain.rampTo(
+        this.perceptualGain(this.sfxUserGain),
+        0.08
+      );
     }
   }
 
