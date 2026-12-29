@@ -24,6 +24,7 @@ interface TallyResultCardProps {
   chartVariant?: 'vertical' | 'horizontal';
   showOwnerInLabel?: boolean;
   animationKey: string;
+  onTick?: (progress01: number) => void;
   onFinished?: () => void;
 }
 
@@ -41,6 +42,7 @@ export function TallyResultCard({
   chartVariant = 'vertical',
   showOwnerInLabel = false,
   animationKey,
+  onTick,
   onFinished,
 }: TallyResultCardProps) {
   const rawCounts = aggregate?.categories?.[categoryId];
@@ -74,6 +76,8 @@ export function TallyResultCard({
 
   const lastIndex = timeline.length - 1;
   const [frameIndex, setFrameIndex] = useState<number>(animate ? 0 : lastIndex);
+  const onTickRef = useRef(onTick);
+  onTickRef.current = onTick;
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
 
@@ -86,6 +90,7 @@ export function TallyResultCard({
 
     setFrameIndex(0);
     const startTime = performance.now();
+    let lastNotifiedIdx = 0;
     let rafId = 0;
 
     const tick = (now: number) => {
@@ -93,6 +98,13 @@ export function TallyResultCard({
       let nextIdx = 0;
       while (nextIdx < lastIndex && timeline[nextIdx + 1].atMs <= elapsed) {
         nextIdx += 1;
+      }
+      if (nextIdx > lastNotifiedIdx) {
+        lastNotifiedIdx = nextIdx;
+        const frame = timeline[nextIdx];
+        if (frame && frame.totalVotes > 0) {
+          onTickRef.current?.(frame.openedVotes / frame.totalVotes);
+        }
       }
       setFrameIndex(nextIdx);
       if (nextIdx < lastIndex) {

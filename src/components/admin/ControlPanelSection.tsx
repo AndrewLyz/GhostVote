@@ -6,12 +6,15 @@ import {
   Eye,
   Flame,
   Lock,
+  Music,
   Play,
   RotateCcw,
   Shuffle,
   Sparkles,
   Timer,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   buildRevealGroups,
@@ -35,6 +38,8 @@ type ControlPatch = Partial<
   Pick<
     EventSettings,
     | 'theme'
+    | 'audioSfxEnabled'
+    | 'audioBgmEnabled'
     | 'phase'
     | 'currentRoundIndex'
     | 'revealMode'
@@ -120,6 +125,10 @@ export function ControlPanelSection({
     return runAction({ revealStyle: nextStyle });
   };
 
+  const remoteSfxEnabled = settings.audioSfxEnabled ?? true;
+  const remoteBgmEnabled = settings.audioBgmEnabled ?? true;
+  const allMuted = !remoteSfxEnabled && !remoteBgmEnabled;
+
   return (
     <section className="space-y-6 animate-stage-enter">
       {/* Quick Theme Switcher */}
@@ -129,6 +138,99 @@ export function ControlPanelSection({
         variant="compact"
         disabled={busy}
       />
+
+      {/* Remote Projector Audio & BGM Control */}
+      <div className="glass-card rounded-2xl p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Volume2 className="w-4 h-4 text-[#92BD9A]" />
+            <h2 className="text-sm font-medium text-[#F6F5F0]">
+              大螢幕音效與主題背景音樂
+            </h2>
+          </div>
+          <span className="text-[11px] text-[#74716A]">
+            遠端即時同步大螢幕（手機端預設靜音）
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => runAction({ audioSfxEnabled: !remoteSfxEnabled })}
+            className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${
+              remoteSfxEnabled
+                ? 'bg-[#74A07D]/15 border-[#74A07D] text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] text-[#A5A29A]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              {remoteSfxEnabled ? (
+                <Volume2 className="w-4 h-4 text-[#92BD9A]" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-[#74716A]" />
+              )}
+              <span className="text-[10px] font-mono">
+                {remoteSfxEnabled ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm font-medium truncate">互動音效</p>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => runAction({ audioBgmEnabled: !remoteBgmEnabled })}
+            className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${
+              remoteBgmEnabled
+                ? 'bg-[#D4A459]/15 border-[#D4A459] text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] text-[#A5A29A]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <Music
+                className={`w-4 h-4 ${
+                  remoteBgmEnabled ? 'text-[#E3B873]' : 'text-[#74716A]'
+                }`}
+              />
+              <span className="text-[10px] font-mono">
+                {remoteBgmEnabled ? 'ON' : 'OFF'}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm font-medium truncate">主題 BGM</p>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              runAction({
+                audioSfxEnabled: allMuted,
+                audioBgmEnabled: allMuted,
+              })
+            }
+            className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${
+              allMuted
+                ? 'bg-[#D67A6A]/15 border-[#D67A6A] text-[#E59789]'
+                : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.2] text-[#A5A29A]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              {allMuted ? (
+                <VolumeX className="w-4 h-4 text-[#E59789]" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-[#A5A29A]" />
+              )}
+              <span className="text-[10px] font-mono">
+                {allMuted ? 'MUTED' : 'ALL'}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm font-medium truncate">
+              {allMuted ? '恢復聲音' : '一鍵靜音'}
+            </p>
+          </button>
+        </div>
+      </div>
 
       {/* Phase selector */}
       <div className="glass-card rounded-2xl p-6 space-y-5">

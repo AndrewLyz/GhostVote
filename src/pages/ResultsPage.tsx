@@ -9,13 +9,17 @@ import {
   Lock,
   Maximize,
   Minimize,
+  Music,
   Sparkles,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { isFirebaseConfigured } from '../services/firebase';
 import { subscribeAllAggregates } from '../services/voteRepository';
 import { useResolvedEvent } from '../hooks/useResolvedEvent';
 import { useEventTheme } from '../hooks/useEventTheme';
+import { useAudio } from '../hooks/useAudio';
 import {
   buildRevealGroups,
   getVisibleRevealGroups,
@@ -39,6 +43,15 @@ export function ResultsPage() {
   const settings = resolved.event;
   const eventId = resolved.eventId;
   const activeTheme = useEventTheme(settings?.theme);
+  const audio = useAudio({
+    scope: 'projector',
+    theme: activeTheme,
+    phase: settings?.phase ?? 'voting',
+    remoteSfxEnabled: settings?.audioSfxEnabled,
+    remoteBgmEnabled: settings?.audioBgmEnabled,
+  });
+  const audioRef = useRef(audio);
+  audioRef.current = audio;
 
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
@@ -65,6 +78,7 @@ export function ResultsPage() {
       setTallyRunning(false);
       setAnimateGroupIndex(null);
       fireWinnerConfetti(activeTheme);
+      audioRef.current.sfx.winnerFanfare();
     }
   };
 
@@ -100,6 +114,7 @@ export function ResultsPage() {
       settings.phase === 'voting'
     ) {
       fireStageConfetti(activeTheme);
+      audioRef.current.sfx.transitionDrumroll();
     }
   }, [settings?.currentRoundIndex, settings?.phase, activeTheme]);
 
@@ -125,6 +140,7 @@ export function ResultsPage() {
 
     if (prevPhase !== '' && prevPhase !== 'revealed') {
       fireStageConfetti(activeTheme);
+      audioRef.current.sfx.transitionDrumroll();
     }
 
     if (isSingleShotRevealScope(scope)) {
@@ -137,7 +153,10 @@ export function ResultsPage() {
         setAnimateGroupIndex(null);
         setTallyRunning(false);
         if (prevPhase !== '' && prevPhase !== 'revealed') {
-          window.setTimeout(() => fireWinnerConfetti(activeTheme), 350);
+          window.setTimeout(() => {
+            fireWinnerConfetti(activeTheme);
+            audioRef.current.sfx.winnerFanfare();
+          }, 350);
         }
       }
       return;
@@ -160,15 +179,25 @@ export function ResultsPage() {
         setAnimateGroupIndex(nextStep);
         setTallyRunning(true);
         setSkipSignal(0);
+        audioRef.current.sfx.transitionDrumroll();
       } else {
         setAnimateGroupIndex(null);
         setTallyRunning(false);
         setCountdown(3);
-        const t1 = window.setTimeout(() => setCountdown(2), 800);
-        const t2 = window.setTimeout(() => setCountdown(1), 1600);
+        audioRef.current.sfx.countdownTick(3);
+        const t1 = window.setTimeout(() => {
+          setCountdown(2);
+          audioRef.current.sfx.countdownTick(2);
+        }, 800);
+        const t2 = window.setTimeout(() => {
+          setCountdown(1);
+          audioRef.current.sfx.countdownTick(1);
+        }, 1600);
         const t3 = window.setTimeout(() => {
           setCountdown(null);
+          audioRef.current.sfx.countdownTick(0);
           fireWinnerConfetti(activeTheme);
+          window.setTimeout(() => audioRef.current.sfx.winnerFanfare(), 160);
         }, 2400);
         return () => {
           window.clearTimeout(t1);
@@ -321,7 +350,53 @@ export function ResultsPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {audio.needsUnlockPrompt && (
+            <button
+              type="button"
+              onClick={audio.unlockAudio}
+              className="px-3 py-1.5 sm:py-2 rounded-xl bg-[var(--tone-amber-badge-bg)] border-[length:var(--border-width)] border-[var(--tone-amber-border)] text-[var(--tone-amber-badge-text)] text-xs font-bold flex items-center gap-1.5 shadow-[var(--shadow-pill)] animate-pulse"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">點擊啟用現場音效</span>
+              <span className="sm:hidden">啟用音效</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={audio.toggleSfx}
+            aria-label={audio.sfxEnabled ? '關閉現場音效' : '開啟現場音效'}
+            title={audio.sfxEnabled ? '音效：開啟' : '音效：關閉'}
+            className={`px-2.5 py-2 rounded-xl glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
+              audio.sfxEnabled
+                ? 'text-[var(--tone-sage-text)]'
+                : 'text-[var(--text-muted)] opacity-75'
+            }`}
+          >
+            {audio.sfxEnabled ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+            <span className="hidden md:inline">音效</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={audio.toggleBgm}
+            aria-label={audio.bgmEnabled ? '關閉背景音樂' : '開啟背景音樂'}
+            title={audio.bgmEnabled ? '背景音樂：開啟' : '背景音樂：關閉'}
+            className={`px-2.5 py-2 rounded-xl glass-pill text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
+              audio.bgmEnabled
+                ? 'text-[var(--tone-amber-text)]'
+                : 'text-[var(--text-muted)] opacity-75'
+            }`}
+          >
+            <Music className="w-4 h-4" />
+            <span className="hidden md:inline">BGM</span>
+          </button>
+
           {settings.phase === 'revealed' && tallyRunning && (
             <button
               type="button"
@@ -330,6 +405,7 @@ export function ResultsPage() {
                 setTallyRunning(false);
                 setAnimateGroupIndex(null);
                 fireWinnerConfetti(activeTheme);
+                audioRef.current.sfx.winnerFanfare();
               }}
               className="px-3.5 py-2 rounded-xl glass-pill text-xs md:text-sm text-[var(--tone-amber-text)] font-semibold flex items-center gap-1.5 transition-transform active:scale-95"
             >
@@ -728,6 +804,7 @@ export function ResultsPage() {
                               chartVariant="vertical"
                               showOwnerInLabel={!step.isCombined}
                               animationKey={`group-${activeGroup.groupIndex}-${step.categoryId}`}
+                              onTick={(p) => audioRef.current.sfx.tallyTick(p)}
                               onFinished={() =>
                                 handleCardFinished(
                                   `${step.roundId}-${step.categoryId}`,
@@ -797,6 +874,7 @@ export function ResultsPage() {
                           chartVariant="vertical"
                           showOwnerInLabel={!step.isCombined}
                           animationKey={`all-${step.stepIndex}`}
+                          onTick={(p) => audioRef.current.sfx.tallyTick(p)}
                           onFinished={() =>
                             handleCardFinished(
                               `all-${step.stepIndex}`,

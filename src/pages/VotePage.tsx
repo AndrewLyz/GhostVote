@@ -12,6 +12,8 @@ import {
   Plus,
   Send,
   Sparkles,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   ensureAnonymousSignIn,
@@ -25,6 +27,7 @@ import {
 } from '../services/voteRepository';
 import { useResolvedEvent } from '../hooks/useResolvedEvent';
 import { useEventTheme } from '../hooks/useEventTheme';
+import { useAudio } from '../hooks/useAudio';
 import {
   generateAnonymousCode,
   getLockingCategoryLabel,
@@ -59,6 +62,11 @@ export function VotePage() {
   const settings = resolved.event;
   const eventId = resolved.eventId;
   const activeTheme = useEventTheme(settings?.theme);
+  const audio = useAudio({
+    scope: 'voter',
+    theme: activeTheme,
+    phase: settings?.phase ?? 'voting',
+  });
 
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
@@ -283,17 +291,20 @@ export function VotePage() {
     setSelections((prev) => {
       const current = prev[category.id] ?? [];
       if (current.includes(optionId)) {
+        audio.sfx.optionTap(false);
         return {
           ...prev,
           [category.id]: current.filter((id) => id !== optionId),
         };
       }
       if (category.maxVotes === 1) {
+        audio.sfx.optionTap(true);
         return { ...prev, [category.id]: [optionId] };
       }
       if (current.length >= category.maxVotes) {
         return prev;
       }
+      audio.sfx.optionTap(true);
       return { ...prev, [category.id]: [...current, optionId] };
     });
     setSubmitError(null);
@@ -316,10 +327,12 @@ export function VotePage() {
       const current = prev[category.id] ?? [];
       if (delta === 1) {
         if (current.length >= category.maxVotes) return prev;
+        audio.sfx.optionTap(true);
         return { ...prev, [category.id]: [...current, optionId] };
       }
       const idx = current.indexOf(optionId);
       if (idx === -1) return prev;
+      audio.sfx.optionTap(false);
       const next = [...current];
       next.splice(idx, 1);
       return { ...prev, [category.id]: next };
@@ -335,6 +348,7 @@ export function VotePage() {
       await submitRoundBallot(eventId, uid, currentRound.id, selections);
       setConfirmOpen(false);
       fireVoteSuccessConfetti(activeTheme);
+      audio.sfx.voteSuccess();
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : '送出失敗，請稍後再試。'
@@ -380,21 +394,41 @@ export function VotePage() {
               </h1>
             </div>
 
-            <span
-              className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border-[length:var(--border-width)] tabular-nums shadow-[var(--shadow-pill)] ${
-                settings.phase === 'voting'
-                  ? 'bg-[var(--tone-sage-badge-bg)] text-[var(--tone-sage-badge-text)] border-[var(--tone-sage-border)]'
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={audio.toggleSfx}
+                aria-label={audio.sfxEnabled ? '關閉投票音效' : '開啟投票音效'}
+                title={audio.sfxEnabled ? '音效已開啟（點擊靜音）' : '音效已靜音（點擊開啟）'}
+                className={`w-8 h-8 rounded-full glass-pill flex items-center justify-center transition-transform active:scale-95 ${
+                  audio.sfxEnabled
+                    ? 'text-[var(--tone-sage-text)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {audio.sfxEnabled ? (
+                  <Volume2 className="w-4 h-4" />
+                ) : (
+                  <VolumeX className="w-4 h-4" />
+                )}
+              </button>
+
+              <span
+                className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border-[length:var(--border-width)] tabular-nums shadow-[var(--shadow-pill)] ${
+                  settings.phase === 'voting'
+                    ? 'bg-[var(--tone-sage-badge-bg)] text-[var(--tone-sage-badge-text)] border-[var(--tone-sage-border)]'
+                    : settings.phase === 'closed'
+                      ? 'bg-[var(--tone-amber-badge-bg)] text-[var(--tone-amber-badge-text)] border-[var(--tone-amber-border)]'
+                      : 'bg-[var(--pill-active-bg)] text-[var(--text-strong)] border-[var(--pill-active-border)]'
+                }`}
+              >
+                {settings.phase === 'voting'
+                  ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
                   : settings.phase === 'closed'
-                    ? 'bg-[var(--tone-amber-badge-bg)] text-[var(--tone-amber-badge-text)] border-[var(--tone-amber-border)]'
-                    : 'bg-[var(--pill-active-bg)] text-[var(--text-strong)] border-[var(--pill-active-border)]'
-              }`}
-            >
-              {settings.phase === 'voting'
-                ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
-                : settings.phase === 'closed'
-                  ? '投票已截止'
-                  : '開票結果'}
-            </span>
+                    ? '投票已截止'
+                    : '開票結果'}
+              </span>
+            </div>
           </div>
 
           {/* Sticky Round Title + Category Progress Pills */}

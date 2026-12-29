@@ -71,6 +71,12 @@ export function buildNewEventSettings(
   return {
     eventTitle: title,
     ...(cloneFrom.theme ? { theme: cloneFrom.theme } : {}),
+    ...(typeof cloneFrom.audioSfxEnabled === 'boolean'
+      ? { audioSfxEnabled: cloneFrom.audioSfxEnabled }
+      : {}),
+    ...(typeof cloneFrom.audioBgmEnabled === 'boolean'
+      ? { audioBgmEnabled: cloneFrom.audioBgmEnabled }
+      : {}),
     phase: 'voting',
     currentRoundIndex: 0,
     revealMode: cloneFrom.revealMode,

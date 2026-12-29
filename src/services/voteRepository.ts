@@ -63,6 +63,12 @@ function parseSettings(data: DocumentData): EventSettings {
   return {
     eventTitle: typeof data.eventTitle === 'string' ? data.eventTitle : '未命名活動',
     theme: resolveEventTheme(data.theme),
+    ...(typeof data.audioSfxEnabled === 'boolean'
+      ? { audioSfxEnabled: data.audioSfxEnabled }
+      : {}),
+    ...(typeof data.audioBgmEnabled === 'boolean'
+      ? { audioBgmEnabled: data.audioBgmEnabled }
+      : {}),
     phase: (data.phase as Phase) ?? 'voting',
     currentRoundIndex:
       typeof data.currentRoundIndex === 'number' ? data.currentRoundIndex : 0,
@@ -366,6 +372,8 @@ export async function updateEventControl(
     Pick<
       EventSettings,
       | 'theme'
+      | 'audioSfxEnabled'
+      | 'audioBgmEnabled'
       | 'phase'
       | 'currentRoundIndex'
       | 'revealMode'

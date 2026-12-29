@@ -44,6 +44,8 @@ export interface RoundConfig {
 export interface EventSettings {
   eventTitle: string;
   theme?: EventTheme;
+  audioSfxEnabled?: boolean;
+  audioBgmEnabled?: boolean;
   phase: Phase;
   currentRoundIndex: number;
   revealMode: RevealMode;
