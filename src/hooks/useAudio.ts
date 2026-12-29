@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { EventTheme, Phase } from '../domain/types';
-import { soundEngine } from '../audio/soundEngine';
+import { audioEngine } from '../audio/audioEngine';
 import { bgmPlayer } from '../audio/musicPresets';
 import {
   playCountdownTick,
@@ -37,7 +37,7 @@ export function useAudio({
     loadAudioPrefs(scope)
   );
   const [unlocked, setUnlocked] = useState<boolean>(() =>
-    soundEngine.isUnlocked()
+    audioEngine.isUnlocked()
   );
 
   // Sync local override reset when host explicitly changes remote setting on projector
@@ -77,8 +77,8 @@ export function useAudio({
   }, [scope, remoteBgmEnabled, lastRemoteBgm]);
 
   useEffect(() => {
-    soundEngine.bindAutoUnlock();
-    return soundEngine.subscribeUnlock((nextUnlocked) =>
+    audioEngine.bindAutoUnlock();
+    return audioEngine.subscribeUnlock((nextUnlocked) =>
       setUnlocked(nextUnlocked)
     );
   }, []);
@@ -109,13 +109,13 @@ export function useAudio({
   }, [scope]);
 
   const unlockAudio = useCallback(async () => {
-    await soundEngine.unlock();
+    await audioEngine.unlock();
   }, []);
 
   const toggleSfx = useCallback(async () => {
     const nextVal = !effective.sfxEnabled;
     if (nextVal) {
-      await soundEngine.unlock();
+      await audioEngine.unlock();
     }
     setPrefs((prev) => {
       const next: StoredAudioPrefs = { ...prev, sfxOverride: nextVal };
@@ -131,7 +131,7 @@ export function useAudio({
     if (scope !== 'projector') return;
     const nextVal = !effective.bgmEnabled;
     if (nextVal) {
-      await soundEngine.unlock();
+      await audioEngine.unlock();
     }
     setPrefs((prev) => {
       const next: StoredAudioPrefs = { ...prev, bgmOverride: nextVal };
@@ -143,7 +143,7 @@ export function useAudio({
   const sfx = {
     optionTap: (selected = true) => {
       if (!effective.sfxEnabled) return;
-      soundEngine.unlock().then((ok) => {
+      audioEngine.unlock().then((ok) => {
         if (ok) playOptionTap(theme, selected);
       });
     },

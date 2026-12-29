@@ -1,5 +1,6 @@
+import * as Tone from 'tone';
 import type { EventTheme, Phase } from '../domain/types';
-import { soundEngine } from './soundEngine';
+import { audioEngine } from './audioEngine';
 
 export interface ThemeBgmSpec {
   bpm: number;
@@ -11,623 +12,407 @@ export function getBgmSpec(theme: EventTheme, phase: Phase): ThemeBgmSpec {
   if (theme === 'minimal') {
     return {
       bpm: 82,
-      baseVolume: phase === 'closed' ? 0.14 : phase === 'revealed' ? 0.21 : 0.18,
+      baseVolume: phase === 'closed' ? 0.15 : phase === 'revealed' ? 0.22 : 0.18,
       progression: 'Fmaj7 – Em7 – Dm9 – Cmaj7',
     };
   }
   if (theme === 'party') {
     return {
       bpm: phase === 'revealed' ? 126 : 124,
-      baseVolume: phase === 'closed' ? 0.17 : phase === 'revealed' ? 0.28 : 0.23,
+      baseVolume: phase === 'closed' ? 0.18 : phase === 'revealed' ? 0.3 : 0.24,
       progression: 'C – G – Am – F',
     };
   }
   // neon
   return {
     bpm: phase === 'revealed' ? 130 : 128,
-    baseVolume: phase === 'closed' ? 0.18 : phase === 'revealed' ? 0.29 : 0.24,
+    baseVolume: phase === 'closed' ? 0.19 : phase === 'revealed' ? 0.31 : 0.25,
     progression: 'Dm – Bb – F – C',
   };
 }
 
+const STEPS_8_BARS = Array.from({ length: 128 }, (_, i) => i);
+
 /**
- * Multi-track 4-bar Lookahead Web Audio BGM Composer (zero external files):
- * - Track 1: Drums (Kick / Snare / 3-burst Clap / Hi-hat + bar-8 fills)
- * - Track 2: Bassline (Groove syncopation or Sidechain-pumped Synthwave bass)
- * - Track 3: Chord Pad / Electric Piano / Pluck (full 4-bar chord progressions)
- * - Track 4: Melodic Arpeggio / Shimmer (with organic rests & 8-bar variation)
+ * Tone.Transport + Tone.Sequence 4-track, 4-bar (+ 8-bar fill) BGM Composer.
+ * Reuses the singleton BGM instruments from audioEngine and disposes sequences cleanly on stop.
  */
 class BgmPlayer {
-  private timerId: number | null = null;
+  private sequence: Tone.Sequence<number> | null = null;
   private isPlaying = false;
   private theme: EventTheme = 'minimal';
   private phase: Phase = 'voting';
-  /** 128 sixteenth-notes = 8 bars (two 4-bar cycles, bar 8 includes fill/variation) */
-  private step = 0;
-  private nextNoteTime = 0;
   private unsubVisibility: (() => void) | null = null;
 
   public start(theme: EventTheme, phase: Phase): void {
     this.theme = theme;
     this.phase = phase;
 
-    const spec = getBgmSpec(theme, phase);
-    soundEngine.setBgmBaseVolume(spec.baseVolume);
+    if (!audioEngine.isUnlocked()) return;
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
 
-    if (this.isPlaying) return;
-    if (!soundEngine.isUnlocked()) return;
-    const ctx = soundEngine.getContext();
-    if (!ctx) return;
+    this.applyThemeVoicing(theme, phase);
 
+    if (this.isPlaying && this.sequence) {
+      return;
+    }
+
+    this.disposeSequence();
+
+    this.sequence = new Tone.Sequence<number>(
+      (time, step) => {
+        if (!this.isPlaying) return;
+        this.scheduleStep(step, time);
+      },
+      STEPS_8_BARS,
+      '16n'
+    );
+
+    const transport = Tone.getTransport();
+    transport.stop();
+    transport.position = 0;
+    this.sequence.start(0);
+    transport.start();
     this.isPlaying = true;
-    this.step = 0;
-    this.nextNoteTime = ctx.currentTime + 0.06;
 
     if (!this.unsubVisibility) {
-      this.unsubVisibility = soundEngine.subscribeVisibility((visible) => {
-        if (!visible) {
-          this.clearTimer();
-        } else if (this.isPlaying) {
-          const activeCtx = soundEngine.getContext();
-          if (activeCtx) {
-            this.nextNoteTime = activeCtx.currentTime + 0.08;
-            this.ensureTimer();
-          }
+      this.unsubVisibility = audioEngine.subscribeVisibility((visible) => {
+        if (visible && this.isPlaying && audioEngine.isUnlocked()) {
+          Tone.getTransport().start();
         }
       });
     }
-
-    this.ensureTimer();
   }
 
   public update(theme: EventTheme, phase: Phase): void {
     this.theme = theme;
     this.phase = phase;
-    const spec = getBgmSpec(theme, phase);
-    soundEngine.setBgmBaseVolume(spec.baseVolume);
+    if (!audioEngine.isUnlocked()) return;
+    this.applyThemeVoicing(theme, phase);
   }
 
   public stop(): void {
     this.isPlaying = false;
-    this.clearTimer();
+    this.disposeSequence();
+    try {
+      const transport = Tone.getTransport();
+      transport.stop();
+      transport.cancel(0);
+    } catch {
+      // Ignore if AudioContext not yet created
+    }
+    audioEngine.resetSidechain();
   }
 
-  private ensureTimer(): void {
-    if (this.timerId !== null) return;
-    this.timerId = window.setInterval(() => this.schedulerTick(), 28);
-  }
-
-  private clearTimer(): void {
-    if (this.timerId !== null) {
-      window.clearInterval(this.timerId);
-      this.timerId = null;
+  private disposeSequence(): void {
+    if (this.sequence) {
+      this.sequence.stop();
+      this.sequence.dispose();
+      this.sequence = null;
     }
   }
 
-  private schedulerTick(): void {
-    if (!this.isPlaying || !soundEngine.isUnlocked()) return;
-    const ctx = soundEngine.getContext();
-    const out = soundEngine.getBgmOutput();
-    if (!ctx || !out) return;
+  private applyThemeVoicing(theme: EventTheme, phase: Phase): void {
+    const spec = getBgmSpec(theme, phase);
+    audioEngine.setBgmBaseVolume(spec.baseVolume);
+    Tone.getTransport().bpm.rampTo(spec.bpm, 0.35);
 
-    const scheduleAheadSec = 0.14;
-    const spec = getBgmSpec(this.theme, this.phase);
-    const sixteenthSec = 60 / spec.bpm / 4;
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
 
-    while (this.nextNoteTime < ctx.currentTime + scheduleAheadSec) {
-      this.scheduleStep(ctx, out, this.step, this.nextNoteTime, sixteenthSec);
-      this.nextNoteTime += sixteenthSec;
-      this.step = (this.step + 1) % 128; // 8-bar phrasing
+    if (theme === 'minimal') {
+      audioEngine.resetSidechain();
+      inst.chordFilter.frequency.rampTo(phase === 'closed' ? 850 : 1400, 0.25);
+      inst.chords.set({
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.045, decay: 0.4, sustain: 0.45, release: 0.7 },
+      });
+      inst.bass.set({
+        oscillator: { type: 'sine' },
+        filterEnvelope: { baseFrequency: 140, octaves: 1.2 },
+      });
+      inst.leadFilter.frequency.rampTo(2400, 0.2);
+      inst.lead.oscillator.type = 'sine';
+      return;
     }
+
+    if (theme === 'party') {
+      audioEngine.resetSidechain();
+      inst.chordFilter.frequency.rampTo(phase === 'closed' ? 1050 : 2600, 0.25);
+      inst.chords.set({
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.012, decay: 0.24, sustain: 0.25, release: 0.32 },
+      });
+      inst.bass.set({
+        oscillator: { type: 'triangle' },
+        filterEnvelope: { baseFrequency: 240, octaves: 2.2 },
+      });
+      inst.arp.dampening = phase === 'revealed' ? 4400 : 3400;
+      return;
+    }
+
+    // Neon Night: Synthwave / House
+    inst.chordFilter.frequency.rampTo(
+      phase === 'closed' ? 700 : phase === 'revealed' ? 3000 : 1800,
+      0.25
+    );
+    inst.chords.set({
+      oscillator: { type: 'fatsawtooth', count: 2, spread: 18 },
+      envelope: { attack: 0.03, decay: 0.3, sustain: 0.55, release: 0.45 },
+    });
+    inst.bass.set({
+      oscillator: { type: 'sawtooth' },
+      filterEnvelope: {
+        baseFrequency: phase === 'closed' ? 160 : 280,
+        octaves: phase === 'revealed' ? 3.2 : 2.5,
+      },
+    });
+    inst.leadFilter.frequency.rampTo(phase === 'revealed' ? 3600 : 2200, 0.25);
+    inst.lead.oscillator.type = 'sawtooth';
   }
 
-  private scheduleStep(
-    ctx: AudioContext,
-    out: GainNode,
-    step: number,
-    time: number,
-    sixteenthSec: number
-  ): void {
+  private scheduleStep(step: number, time: number): void {
     if (this.theme === 'minimal') {
-      this.scheduleMinimalStep(ctx, out, step, time, sixteenthSec);
+      this.scheduleMinimal(step, time);
     } else if (this.theme === 'party') {
-      this.schedulePartyStep(ctx, out, step, time, sixteenthSec);
+      this.scheduleParty(step, time);
     } else {
-      this.scheduleNeonStep(ctx, out, step, time, sixteenthSec);
+      this.scheduleNeon(step, time);
     }
   }
 
   // ===========================================================================
-  // THEME 1: MINIMAL (82 BPM) — Warm Lo-fi Electric Piano + Sub Bass + Soft Brush
+  // 1. MINIMAL (82 BPM) — Lo-fi Electric Piano + Sub Bass + Soft Brush
   // Progression: Fmaj7 -> Em7 -> Dm9 -> Cmaj7
   // ===========================================================================
-  private scheduleMinimalStep(
-    ctx: AudioContext,
-    out: GainNode,
-    step: number,
-    time: number,
-    sixteenthSec: number
-  ): void {
+  private scheduleMinimal(step: number, time: number): void {
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
     const bar = Math.floor(step / 16) % 4;
     const pos = step % 16;
     const isSecondCycle = step >= 64;
 
     const chords = [
-      [174.61, 220.0, 261.63, 329.63], // Fmaj7
-      [164.81, 196.0, 246.94, 293.66], // Em7
-      [146.83, 174.61, 220.0, 329.63], // Dm9
-      [130.81, 164.81, 196.0, 246.94], // Cmaj7
+      ['F3', 'A3', 'C4', 'E4'], // Fmaj7
+      ['E3', 'G3', 'B3', 'D4'], // Em7
+      ['D3', 'F3', 'A3', 'E4'], // Dm9
+      ['C3', 'E3', 'G3', 'B3'], // Cmaj7
     ];
-    const bassRoots = [87.31, 82.41, 73.42, 65.41]; // F2 E2 D2 C2
+    const bassRoots = ['F2', 'E2', 'D2', 'C2'];
 
-    // Track 3: Warm Lo-fi Electric Piano chord (gentle Rhodes-like attack & detune)
     if (pos === 0 || (pos === 10 && this.phase !== 'closed')) {
-      const chord = chords[bar];
-      const len = pos === 0 ? sixteenthSec * 10.5 : sixteenthSec * 6.2;
-      chord.forEach((freq, i) => {
-        this.synthDetunedVoice(ctx, out, {
-          type: 'triangle',
-          freq,
-          time: time + i * 0.018, // subtle natural strum
-          duration: len,
-          gain: pos === 0 ? 0.095 : 0.06,
-          attack: 0.045,
-          detuneCents: 6,
-          filterStart: this.phase === 'closed' ? 950 : 1450,
-          filterEnd: 620,
-        });
-      });
-    }
-
-    // Track 2: Warm Sub Bass
-    if (pos === 0 || pos === 8) {
-      this.synthTone(ctx, out, {
-        type: 'sine',
-        freq: bassRoots[bar],
+      inst.chords.triggerAttackRelease(
+        chords[bar],
+        pos === 0 ? '2n.' : '4n.',
         time,
-        duration: sixteenthSec * 7.5,
-        gain: pos === 0 ? 0.16 : 0.1,
-        attack: 0.04,
-      });
+        pos === 0 ? 0.55 : 0.35
+      );
     }
 
-    // Track 1: Soft Lo-fi Kick & Brush Hat (muted on closed phase)
+    if (pos === 0 || pos === 8) {
+      inst.bass.triggerAttackRelease(
+        bassRoots[bar],
+        '2n',
+        time,
+        pos === 0 ? 0.55 : 0.35
+      );
+    }
+
     if (this.phase !== 'closed') {
       if (pos === 0 || pos === 10) {
-        this.synthKick(ctx, out, time, 0.15, 95);
+        inst.kick.triggerAttackRelease('C2', '16n', time, 0.38);
       }
       if (pos === 4 || pos === 12) {
-        this.synthHat(ctx, out, time, 0.035, 4800, 0.065);
-      }
-      if (pos % 4 === 2) {
-        this.synthHat(ctx, out, time, 0.02, 6200, 0.035);
+        inst.hat.triggerAttackRelease('32n', time, 0.25);
       }
     }
 
-    // Track 4: Gentle bell melody shimmer (active in revealed, subtle in 2nd cycle)
     if (
       (this.phase === 'revealed' || isSecondCycle) &&
       (pos === 6 || pos === 14)
     ) {
-      const melody = [659.25, 587.33, 523.25, 493.88];
-      const note = melody[(bar + (pos === 14 ? 1 : 0)) % melody.length];
+      const notes = ['E5', 'D5', 'C5', 'B4'];
+      const note = notes[(bar + (pos === 14 ? 1 : 0)) % notes.length];
       if (pos === 6 || Math.random() > 0.35) {
-        this.synthDetunedVoice(ctx, out, {
-          type: 'sine',
-          freq: note,
+        inst.lead.triggerAttackRelease(
+          note,
+          '8n',
           time,
-          duration: sixteenthSec * 4.5,
-          gain: this.phase === 'revealed' ? 0.08 : 0.045,
-          attack: 0.02,
-          detuneCents: 5,
-          filterStart: 2800,
-          filterEnd: 1200,
-        });
+          this.phase === 'revealed' ? 0.55 : 0.3
+        );
       }
     }
   }
 
   // ===========================================================================
-  // THEME 2: PARTY (124–126 BPM) — Bright Funky Pop Groove
-  // Progression: C -> G -> Am -> F (I - V - vi - IV) + Bar 8 Drum Fill
+  // 2. PARTY (124–126 BPM) — Bright Funky Pop Groove
+  // Progression: C -> G -> Am -> F (I - V - vi - IV) + Bar 8 Clap Fill
   // ===========================================================================
-  private schedulePartyStep(
-    ctx: AudioContext,
-    out: GainNode,
-    step: number,
-    time: number,
-    sixteenthSec: number
-  ): void {
-    const bar = Math.floor(step / 16) % 4;
-    const pos = step % 16;
-    const isBar8Fill = step >= 112; // Last bar of 8-bar phrase
-
-    const chords = [
-      [261.63, 329.63, 392.0], // C
-      [196.0, 246.94, 293.66], // G
-      [220.0, 261.63, 329.63], // Am
-      [174.61, 220.0, 261.63], // F
-    ];
-    const bassRoots = [130.81, 98.0, 110.0, 87.31]; // C3 G2 A2 F2
-    const arpNotes = [
-      [523.25, 659.25, 783.99, 1046.5],
-      [392.0, 493.88, 587.33, 783.99],
-      [440.0, 523.25, 659.25, 880.0],
-      [349.23, 440.0, 523.25, 698.46],
-    ];
-
-    // Track 1: Funky Pop Drum Kit
-    if (this.phase === 'closed') {
-      // Suspense mode: steady heartbeat kick + accelerating 16th hi-hats
-      if (pos === 0 || pos === 8) {
-        this.synthKick(ctx, out, time, 0.28, 130);
-      }
-      if (pos % 2 === 0) {
-        this.synthHat(ctx, out, time, 0.045, 7200, 0.04);
-      }
-    } else {
-      // Upbeat party groove: Kick on 0, 4, 8, 10, 12; Clap on 4 & 12
-      if (pos === 0 || pos === 4 || pos === 8 || pos === 10 || pos === 12) {
-        this.synthKick(
-          ctx,
-          out,
-          time,
-          this.phase === 'revealed' ? 0.34 : 0.27,
-          135
-        );
-      }
-      if (pos === 4 || pos === 12) {
-        this.synthClap(ctx, out, time, this.phase === 'revealed' ? 0.17 : 0.13);
-      }
-      // Crisp funky hi-hats (open on off-beat)
-      if (pos % 2 === 0) {
-        const isOffbeat = pos % 4 === 2;
-        this.synthHat(
-          ctx,
-          out,
-          time,
-          isOffbeat ? 0.08 : 0.04,
-          7000,
-          isOffbeat ? 0.075 : 0.032
-        );
-      }
-      // Bar 8 playful snare/clap fill
-      if (isBar8Fill && (pos === 13 || pos === 14 || pos === 15)) {
-        this.synthClap(ctx, out, time, 0.14 + (pos - 13) * 0.03);
-      }
-    }
-
-    // Track 2: Bouncy Funky Syncopated Bassline
-    if (pos === 0 || pos === 3 || pos === 6 || pos === 10 || pos === 14) {
-      const root = bassRoots[bar];
-      const freq = pos === 6 || pos === 14 ? root * 1.5 : pos === 10 ? root * 2 : root;
-      this.synthDetunedVoice(ctx, out, {
-        type: 'triangle',
-        freq,
-        time,
-        duration: sixteenthSec * 1.8,
-        gain: 0.2,
-        attack: 0.007,
-        detuneCents: 4,
-        filterStart: 1350,
-        filterEnd: 420,
-      });
-    }
-
-    // Track 3: Warm Pluck Chords (syncopated sunny stabs)
-    if (pos === 0 || pos === 6 || pos === 12) {
-      const chord = chords[bar];
-      chord.forEach((freq) => {
-        this.synthDetunedVoice(ctx, out, {
-          type: 'triangle',
-          freq,
-          time,
-          duration: sixteenthSec * (pos === 0 ? 4.2 : 2.5),
-          gain: 0.075,
-          attack: 0.01,
-          detuneCents: 8,
-          filterStart: this.phase === 'closed' ? 1000 : 2500,
-          filterEnd: 900,
-        });
-      });
-    }
-
-    // Track 4: Sunny Melodic Arpeggio (muted on closed, fullest on revealed, organic rests)
-    if (this.phase !== 'closed' && pos % 2 === 0) {
-      const skipChance = this.phase === 'revealed' ? 0.12 : 0.28;
-      if (Math.random() > skipChance) {
-        const pool = arpNotes[bar];
-        const note = pool[(Math.floor(pos / 2) + (isBar8Fill ? 1 : 0)) % pool.length];
-        const boost = this.phase === 'revealed' && pos === 14 ? 2 : 1;
-        this.synthDetunedVoice(ctx, out, {
-          type: 'triangle',
-          freq: note * boost,
-          time,
-          duration: sixteenthSec * 1.65,
-          gain: this.phase === 'revealed' ? 0.11 : 0.08,
-          attack: 0.006,
-          detuneCents: 7,
-          filterStart: 3600,
-          filterEnd: 1300,
-        });
-      }
-    }
-  }
-
-  // ===========================================================================
-  // THEME 3: NEON NIGHT (128–130 BPM) — Synthwave / House Stage Pulse
-  // Progression: Dm -> Bb -> F -> C (vi - IV - I - V) + Sidechain Pump
-  // ===========================================================================
-  private scheduleNeonStep(
-    ctx: AudioContext,
-    out: GainNode,
-    step: number,
-    time: number,
-    sixteenthSec: number
-  ): void {
+  private scheduleParty(step: number, time: number): void {
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
     const bar = Math.floor(step / 16) % 4;
     const pos = step % 16;
     const isBar8Fill = step >= 112;
 
     const chords = [
-      [293.66, 349.23, 440.0], // Dm
-      [233.08, 293.66, 349.23], // Bb
-      [174.61, 220.0, 261.63], // F
-      [196.0, 261.63, 329.63], // C (inv)
+      ['C4', 'E4', 'G4'], // C
+      ['G3', 'B3', 'D4'], // G
+      ['A3', 'C4', 'E4'], // Am
+      ['F3', 'A3', 'C4'], // F
     ];
-    const bassRoots = [73.42, 58.27, 87.31, 65.41]; // D2 Bb1 F2 C2
-    const leadScale = [587.33, 659.25, 698.46, 880.0, 1046.5]; // D5 E5 F5 A5 C6
+    const bassLines = [
+      ['C2', 'G2', 'C3'],
+      ['G2', 'D3', 'G2'],
+      ['A2', 'E3', 'A2'],
+      ['F2', 'C3', 'F2'],
+    ];
+    const arpPools = [
+      ['C5', 'E5', 'G5', 'C6'],
+      ['G4', 'B4', 'D5', 'G5'],
+      ['A4', 'C5', 'E5', 'A5'],
+      ['F4', 'A4', 'C5', 'F5'],
+    ];
 
-    // Track 1: Four-on-the-floor punchy House Kick + Crisp Clap + 16th Hats
-    if (pos % 4 === 0 && (this.phase !== 'closed' || pos % 8 === 0)) {
-      this.synthKick(ctx, out, time, 0.38, 150);
+    // Track 1: Drums
+    if (this.phase === 'closed') {
+      if (pos === 0 || pos === 8) {
+        inst.kick.triggerAttackRelease('C2', '16n', time, 0.72);
+      }
+      if (pos % 2 === 0) {
+        inst.hat.triggerAttackRelease('32n', time, 0.35);
+      }
+    } else {
+      if (pos === 0 || pos === 4 || pos === 8 || pos === 10 || pos === 12) {
+        inst.kick.triggerAttackRelease(
+          'C2',
+          '16n',
+          time,
+          this.phase === 'revealed' ? 0.85 : 0.7
+        );
+      }
+      if (pos === 4 || pos === 12) {
+        inst.clap.triggerAttackRelease(
+          '16n',
+          time,
+          this.phase === 'revealed' ? 0.75 : 0.58
+        );
+      }
+      if (pos % 2 === 0) {
+        const isOff = pos % 4 === 2;
+        inst.hat.triggerAttackRelease('32n', time, isOff ? 0.45 : 0.22);
+      }
+      if (isBar8Fill && (pos === 13 || pos === 14 || pos === 15)) {
+        inst.clap.triggerAttackRelease('32n', time, 0.55 + (pos - 13) * 0.12);
+      }
     }
-    if (this.phase !== 'closed' && (pos === 4 || pos === 12)) {
-      this.synthClap(ctx, out, time, 0.16);
+
+    // Track 2: Syncopated Funky Bass
+    if (pos === 0 || pos === 3 || pos === 6 || pos === 10 || pos === 14) {
+      const pool = bassLines[bar];
+      const note =
+        pos === 6 || pos === 14 ? pool[1] : pos === 10 ? pool[2] : pool[0];
+      inst.bass.triggerAttackRelease(note, '16n', time, 0.72);
     }
-    if (this.phase === 'closed' || this.phase === 'revealed' || pos % 2 === 0) {
-      const isOff = pos % 4 === 2;
-      this.synthHat(
-        ctx,
-        out,
+
+    // Track 3: Sunny Pluck Chords
+    if (pos === 0 || pos === 6 || pos === 12) {
+      inst.chords.triggerAttackRelease(
+        chords[bar],
+        pos === 0 ? '4n' : '8n',
         time,
-        this.phase === 'closed' ? 0.055 : isOff ? 0.085 : 0.035,
-        8200,
-        isOff ? 0.07 : 0.03
+        0.5
       );
     }
 
-    // Track 2: Sidechain-pumped Synthwave Saw Bass (ducks on beat 0, swells on 2 & 3!)
-    const subPos = pos % 4;
-    const sidechainGain = subPos === 0 ? 0.07 : subPos === 1 ? 0.14 : 0.18;
-    if (pos % 2 === 0 || subPos === 3) {
-      const root = bassRoots[bar];
-      const freq = subPos === 2 ? root * 2 : root;
-      this.synthDetunedVoice(ctx, out, {
-        type: 'sawtooth',
-        freq,
-        time,
-        duration: sixteenthSec * 1.45,
-        gain: sidechainGain,
-        attack: 0.008,
-        detuneCents: 9,
-        filterStart:
-          this.phase === 'closed'
-            ? 460
-            : this.phase === 'revealed'
-              ? 1850
-              : 1200,
-        filterEnd: 320,
-        filterQ: 4,
-      });
-    }
-
-    // Track 3: Sidechain-pumped Detuned Sawtooth Pad Chords (swells on off-beats 2, 6, 10, 14)
-    if (pos % 4 === 2) {
-      const chord = chords[bar];
-      chord.forEach((freq) => {
-        this.synthDetunedVoice(ctx, out, {
-          type: 'sawtooth',
-          freq,
-          time,
-          duration: sixteenthSec * 3.1,
-          gain: this.phase === 'closed' ? 0.045 : 0.065,
-          attack: 0.055, // Pumping sidechain swell!
-          detuneCents: 13,
-          filterStart:
-            this.phase === 'closed'
-              ? 680
-              : this.phase === 'revealed'
-                ? 2800
-                : 1750,
-          filterEnd: 720,
-          filterQ: 2.5,
-        });
-      });
-    }
-
-    // Track 4: Electric Cyber Arpeggio (with bar-8 sweep fill)
-    if (
-      this.phase !== 'closed' &&
-      (pos === 3 || pos === 6 || pos === 11 || pos === 14)
-    ) {
-      if (this.phase === 'revealed' || Math.random() > 0.25) {
-        const idx = (bar + Math.floor(pos / 3) + (isBar8Fill ? 2 : 0)) % leadScale.length;
-        this.synthDetunedVoice(ctx, out, {
-          type: 'sawtooth',
-          freq: leadScale[idx],
-          time,
-          duration: sixteenthSec * 1.5,
-          gain: this.phase === 'revealed' ? 0.095 : 0.065,
-          attack: 0.005,
-          detuneCents: 10,
-          filterStart: isBar8Fill ? 4200 : 2800,
-          filterEnd: 900,
-          filterQ: 3.5,
-        });
+    // Track 4: Playful PluckSynth Arpeggio with organic rests
+    if (this.phase !== 'closed' && pos % 2 === 0) {
+      const skipChance = this.phase === 'revealed' ? 0.12 : 0.28;
+      if (Math.random() > skipChance) {
+        const pool = arpPools[bar];
+        const note =
+          pool[(Math.floor(pos / 2) + (isBar8Fill ? 1 : 0)) % pool.length];
+        inst.arp.triggerAttack(note, time);
       }
     }
   }
 
   // ===========================================================================
-  // Low-level Multi-layer Voice & Percussion Helpers
+  // 3. NEON NIGHT (128–130 BPM) — Synthwave / House Stage Pulse + Sidechain Pump
+  // Progression: Dm -> Bb -> F -> C (vi - IV - I - V)
   // ===========================================================================
+  private scheduleNeon(step: number, time: number): void {
+    const inst = audioEngine.getBgmInstruments();
+    if (!inst) return;
+    const bar = Math.floor(step / 16) % 4;
+    const pos = step % 16;
+    const isBar8Fill = step >= 112;
 
-  private synthTone(
-    ctx: AudioContext,
-    out: GainNode,
-    opts: {
-      type: OscillatorType;
-      freq: number;
-      time: number;
-      duration: number;
-      gain: number;
-      attack: number;
+    const chords = [
+      ['D4', 'F4', 'A4'], // Dm
+      ['Bb3', 'D4', 'F4'], // Bb
+      ['F3', 'A3', 'C4'], // F
+      ['C4', 'E4', 'G4'], // C
+    ];
+    const bassRoots = ['D2', 'Bb1', 'F2', 'C2'];
+    const bassOctaves = ['D3', 'Bb2', 'F3', 'C3'];
+    const leadNotes = ['D5', 'E5', 'F5', 'A5', 'C6'];
+
+    // Track 1: Four-on-the-floor Kick + Sidechain trigger!
+    if (pos % 4 === 0 && (this.phase !== 'closed' || pos % 8 === 0)) {
+      inst.kick.triggerAttackRelease('C2', '8n', time, 0.92);
+      audioEngine.triggerSidechainPump(time, 0.2, 0.23);
     }
-  ): void {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = opts.type;
-    osc.frequency.setValueAtTime(opts.freq, opts.time);
-    g.gain.setValueAtTime(0.0001, opts.time);
-    g.gain.linearRampToValueAtTime(opts.gain, opts.time + opts.attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, opts.time + opts.duration);
-    osc.connect(g);
-    g.connect(out);
-    osc.start(opts.time);
-    osc.stop(opts.time + opts.duration + 0.03);
-  }
-
-  private synthDetunedVoice(
-    ctx: AudioContext,
-    out: GainNode,
-    opts: {
-      type: OscillatorType;
-      freq: number;
-      time: number;
-      duration: number;
-      gain: number;
-      attack: number;
-      detuneCents: number;
-      filterStart: number;
-      filterEnd: number;
-      filterQ?: number;
+    if (this.phase !== 'closed' && (pos === 4 || pos === 12)) {
+      inst.clap.triggerAttackRelease('16n', time, 0.68);
     }
-  ): void {
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, opts.time);
-    g.gain.linearRampToValueAtTime(opts.gain, opts.time + opts.attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, opts.time + opts.duration);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(opts.filterStart, opts.time);
-    filter.frequency.exponentialRampToValueAtTime(
-      Math.max(120, opts.filterEnd),
-      opts.time + opts.duration
-    );
-    if (opts.filterQ) filter.Q.setValueAtTime(opts.filterQ, opts.time);
-
-    filter.connect(g);
-    g.connect(out);
-
-    [-opts.detuneCents, opts.detuneCents].forEach((cents) => {
-      const osc = ctx.createOscillator();
-      osc.type = opts.type;
-      osc.frequency.setValueAtTime(opts.freq, opts.time);
-      osc.detune.setValueAtTime(cents, opts.time);
-      const subG = ctx.createGain();
-      subG.gain.setValueAtTime(0.55, opts.time);
-      osc.connect(subG);
-      subG.connect(filter);
-      osc.start(opts.time);
-      osc.stop(opts.time + opts.duration + 0.04);
-    });
-  }
-
-  private synthKick(
-    ctx: AudioContext,
-    out: GainNode,
-    time: number,
-    peakGain: number,
-    startFreq: number
-  ): void {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(startFreq, time);
-    osc.frequency.exponentialRampToValueAtTime(42, time + 0.095);
-
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(peakGain, time + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
-
-    osc.connect(g);
-    g.connect(out);
-    osc.start(time);
-    osc.stop(time + 0.18);
-  }
-
-  private synthClap(
-    ctx: AudioContext,
-    out: GainNode,
-    time: number,
-    peakGain: number
-  ): void {
-    const buffer = soundEngine.getNoiseBuffer();
-    if (!buffer) return;
-    [0, 0.01, 0.02].forEach((offset, idx) => {
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1400, time + offset);
-      filter.Q.setValueAtTime(1.6, time + offset);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, time + offset);
-      g.gain.linearRampToValueAtTime(
-        idx === 2 ? peakGain : peakGain * 0.6,
-        time + offset + 0.003
+    if (this.phase === 'closed' || this.phase === 'revealed' || pos % 2 === 0) {
+      const isOff = pos % 4 === 2;
+      inst.hat.triggerAttackRelease(
+        '32n',
+        time,
+        this.phase === 'closed' ? 0.35 : isOff ? 0.5 : 0.2
       );
-      g.gain.exponentialRampToValueAtTime(
-        0.0001,
-        time + offset + (idx === 2 ? 0.12 : 0.028)
+    }
+
+    // Track 2: Sidechain-pumped 8th-note Sawtooth Bassline
+    if (pos % 2 === 0) {
+      const isOff = pos % 4 === 2;
+      inst.bass.triggerAttackRelease(
+        isOff ? bassOctaves[bar] : bassRoots[bar],
+        '16n',
+        time,
+        0.78
       );
-      src.connect(filter);
-      filter.connect(g);
-      g.connect(out);
-      src.start(time + offset);
-      src.stop(time + offset + 0.14);
-    });
-  }
+    }
 
-  private synthHat(
-    ctx: AudioContext,
-    out: GainNode,
-    time: number,
-    peakGain: number,
-    cutoff: number,
-    duration: number
-  ): void {
-    const buffer = soundEngine.getNoiseBuffer();
-    if (!buffer) return;
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    // Track 3: Sidechain-pumped Detuned Sawtooth Chords
+    if (pos === 0 || pos === 8) {
+      inst.chords.triggerAttackRelease(
+        chords[bar],
+        '2n',
+        time,
+        this.phase === 'closed' ? 0.38 : 0.58
+      );
+    }
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.setValueAtTime(cutoff, time);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(peakGain, time + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(out);
-    src.start(time);
-    src.stop(time + duration + 0.02);
+    // Track 4: Cyber Arpeggio Lead (with bar-8 sweep variation)
+    if (
+      this.phase !== 'closed' &&
+      (pos === 3 || pos === 6 || pos === 11 || pos === 14)
+    ) {
+      if (this.phase === 'revealed' || Math.random() > 0.24) {
+        const idx =
+          (bar + Math.floor(pos / 3) + (isBar8Fill ? 2 : 0)) % leadNotes.length;
+        inst.lead.triggerAttackRelease(
+          leadNotes[idx],
+          '16n',
+          time,
+          this.phase === 'revealed' ? 0.68 : 0.45
+        );
+      }
+    }
   }
 }
 
