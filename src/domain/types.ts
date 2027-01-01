@@ -21,6 +21,7 @@ export interface OptionItem {
   id: string;
   name: string;
   owner?: string;
+  submissionUid?: string;
 }
 
 export type CategoryTone = 'auto' | 'amber' | 'coral' | 'sage';
