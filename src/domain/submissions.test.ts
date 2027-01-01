@@ -102,21 +102,29 @@ describe('mergeSubmissionsIntoRounds', () => {
     expect(third.rounds[0].options).toHaveLength(1);
   });
 
-  it('skips locked rounds that already have votes', () => {
+  it('updates matched option names in-place even on locked rounds without adding new options', () => {
     const subs: ParticipantSubmission[] = [
       {
         uid: 'u1',
+        ownerName: '敏敏',
+        gifts: { r2: '高級手工圍巾' },
+        updatedAt: null, // pending serverTimestamp should win as newest
+      },
+      {
+        uid: 'u2',
         ownerName: '阿平',
         gifts: { r1: '紅色保溫杯', r2: '橘色頸枕' },
         updatedAt: 200,
       },
     ];
-    const res = mergeSubmissionsIntoRounds(sampleRounds, ['阿平'], subs, {
+    const res = mergeSubmissionsIntoRounds(sampleRounds, ['敏敏', '阿平'], subs, {
       shuffle: false,
       lockedRoundIds: new Set(['r2']),
     });
-    expect(res.skippedLockedRoundCount).toBe(1);
+    // r2 stays at 1 option (does not add 阿平), but updates 敏敏's existing option name in-place!
     expect(res.rounds[1].options).toHaveLength(1);
+    expect(res.rounds[1].options[0].id).toBe('opt-manual');
+    expect(res.rounds[1].options[0].name).toBe('高級手工圍巾');
   });
 
   it('automatically disambiguates duplicate gift names with #1, #2 without double-tagging on re-import', () => {

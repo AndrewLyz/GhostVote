@@ -425,9 +425,25 @@ export function AdminPage() {
                           { shuffle: true, lockedRoundIds: lockedIds }
                         );
                         await saveEventSettings(selectedEvent.id, {
-                          ...selectedEvent,
+                          eventTitle: selectedEvent.eventTitle,
+                          theme: selectedEvent.theme,
+                          phase: selectedEvent.phase,
+                          currentRoundIndex: selectedEvent.currentRoundIndex,
+                          revealMode: selectedEvent.revealMode,
+                          revealScope: selectedEvent.revealScope,
+                          revealStyle: selectedEvent.revealStyle,
+                          ...(selectedEvent.revealChartMode
+                            ? { revealChartMode: selectedEvent.revealChartMode }
+                            : {}),
+                          revealedStep: selectedEvent.revealedStep,
                           rounds: merged.rounds,
                           participants: merged.participants,
+                          ...(selectedEvent.participantAvatars
+                            ? {
+                                participantAvatars:
+                                  selectedEvent.participantAvatars,
+                              }
+                            : {}),
                           revealGroupByOwner: true,
                         });
                         return merged;

@@ -31,17 +31,18 @@ export function getBgmSpec(theme: EventTheme, phase: Phase): ThemeBgmSpec {
   };
 }
 
-const STEPS_8_BARS = Array.from({ length: 128 }, (_, i) => i);
-
 /**
- * Tone.Transport + Tone.Sequence 4-track, 4-bar (+ 8-bar fill) BGM Composer.
- * Reuses the singleton BGM instruments from audioEngine and disposes sequences cleanly on stop.
+ * Tone.Transport + Tone.Loop 4-track, 4-bar (+ 8-bar fill) BGM Composer.
+ * Uses a seamless 16n Tone.Loop (zero sequence-wrap hiccups) and strictly prevents
+ * double-triggering monophonic synths on the same audio timestamp.
  */
 class BgmPlayer {
-  private sequence: Tone.Sequence<number> | null = null;
+  private loop: Tone.Loop | null = null;
+  private step = 0;
   private isPlaying = false;
   private usingSample = false;
   private theme: EventTheme = 'minimal';
+  private voicedTheme: EventTheme | null = null;
   private phase: Phase = 'voting';
   private startRequestSeq = 0;
   private unsubVisibility: (() => void) | null = null;
@@ -85,34 +86,37 @@ class BgmPlayer {
         return;
       }
       this.usingSample = false;
-      this.startSynthSequence();
+      this.startSynthLoop();
     });
   }
 
-  private startSynthSequence(): void {
+  private startSynthLoop(): void {
     const inst = audioEngine.getBgmInstruments();
     if (!inst) return;
 
-    this.disposeSequence();
+    this.disposeLoop();
+    this.step = 0;
 
-    this.sequence = new Tone.Sequence<number>(
-      (time, step) => {
-        if (!this.isPlaying || this.usingSample) return;
-        this.scheduleStep(step, time);
-      },
-      STEPS_8_BARS,
-      '16n'
-    );
+    this.loop = new Tone.Loop((time) => {
+      if (!this.isPlaying || this.usingSample) return;
+      const currentStep = this.step;
+      this.step = (this.step + 1) % 128;
+      try {
+        this.scheduleStep(currentStep, time);
+      } catch {
+        // Never allow a single synth scheduling hiccup to break the continuous loop
+      }
+    }, '16n');
 
     const transport = Tone.getTransport();
     transport.stop();
     transport.position = 0;
-    this.sequence.start(0);
-    transport.start();
+    this.loop.start(0);
+    transport.start('+0.05');
   }
 
   private stopSynthTransport(): void {
-    this.disposeSequence();
+    this.disposeLoop();
     try {
       const transport = Tone.getTransport();
       transport.stop();
@@ -143,11 +147,11 @@ class BgmPlayer {
     this.stopSynthTransport();
   }
 
-  private disposeSequence(): void {
-    if (this.sequence) {
-      this.sequence.stop();
-      this.sequence.dispose();
-      this.sequence = null;
+  private disposeLoop(): void {
+    if (this.loop) {
+      this.loop.stop();
+      this.loop.dispose();
+      this.loop = null;
     }
   }
 
@@ -159,36 +163,43 @@ class BgmPlayer {
     const inst = audioEngine.getBgmInstruments();
     if (!inst) return;
 
+    const needsOscReconfig = this.voicedTheme !== theme;
+    this.voicedTheme = theme;
+
     if (theme === 'minimal') {
       audioEngine.resetSidechain();
       inst.chordFilter.frequency.rampTo(phase === 'closed' ? 850 : 1400, 0.25);
-      inst.chords.set({
-        oscillator: { type: 'triangle' },
-        envelope: { attack: 0.045, decay: 0.4, sustain: 0.45, release: 0.7 },
-      });
-      inst.bass.set({
-        oscillator: { type: 'sine' },
-        filterEnvelope: { baseFrequency: 140, octaves: 1.2 },
-      });
       inst.leadFilter.frequency.rampTo(2400, 0.2);
-      inst.lead.oscillator.type = 'sine';
+      if (needsOscReconfig) {
+        inst.chords.set({
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.045, decay: 0.4, sustain: 0.45, release: 0.7 },
+        });
+        inst.bass.set({
+          oscillator: { type: 'sine' },
+          filterEnvelope: { baseFrequency: 140, octaves: 1.2 },
+        });
+        inst.lead.oscillator.type = 'sine';
+      }
       return;
     }
 
     if (theme === 'party') {
       audioEngine.resetSidechain();
       inst.chordFilter.frequency.rampTo(phase === 'closed' ? 1200 : 3200, 0.25);
-      inst.chords.set({
-        oscillator: { type: 'fatsawtooth', count: 2, spread: 10 },
-        envelope: { attack: 0.01, decay: 0.16, sustain: 0.12, release: 0.2 },
-      });
-      inst.bass.set({
-        oscillator: { type: 'sawtooth' },
-        filterEnvelope: { baseFrequency: 260, octaves: 2.5 },
-      });
       inst.leadFilter.frequency.rampTo(3600, 0.2);
-      inst.lead.oscillator.type = 'triangle';
       inst.arp.dampening = phase === 'revealed' ? 4200 : 3400;
+      if (needsOscReconfig) {
+        inst.chords.set({
+          oscillator: { type: 'fatsawtooth', count: 2, spread: 10 },
+          envelope: { attack: 0.01, decay: 0.16, sustain: 0.12, release: 0.2 },
+        });
+        inst.bass.set({
+          oscillator: { type: 'sawtooth' },
+          filterEnvelope: { baseFrequency: 260, octaves: 2.5 },
+        });
+        inst.lead.oscillator.type = 'triangle';
+      }
       return;
     }
 
@@ -197,19 +208,21 @@ class BgmPlayer {
       phase === 'closed' ? 700 : phase === 'revealed' ? 3000 : 1800,
       0.25
     );
-    inst.chords.set({
-      oscillator: { type: 'fatsawtooth', count: 2, spread: 18 },
-      envelope: { attack: 0.03, decay: 0.3, sustain: 0.55, release: 0.45 },
-    });
-    inst.bass.set({
-      oscillator: { type: 'sawtooth' },
-      filterEnvelope: {
-        baseFrequency: phase === 'closed' ? 160 : 280,
-        octaves: phase === 'revealed' ? 3.2 : 2.5,
-      },
-    });
     inst.leadFilter.frequency.rampTo(phase === 'revealed' ? 3600 : 2200, 0.25);
-    inst.lead.oscillator.type = 'sawtooth';
+    if (needsOscReconfig) {
+      inst.chords.set({
+        oscillator: { type: 'fatsawtooth', count: 2, spread: 18 },
+        envelope: { attack: 0.03, decay: 0.3, sustain: 0.55, release: 0.45 },
+      });
+      inst.bass.set({
+        oscillator: { type: 'sawtooth' },
+        filterEnvelope: {
+          baseFrequency: 240,
+          octaves: 2.8,
+        },
+      });
+      inst.lead.oscillator.type = 'sawtooth';
+    }
   }
 
   private scheduleStep(step: number, time: number): void {
@@ -324,8 +337,12 @@ class BgmPlayer {
         inst.hat.triggerAttackRelease('32n', time, 0.32);
       }
     } else {
-      // Punchy four-on-the-floor disco kick
-      if (pos % 4 === 0) {
+      // Playful descending Tom fill at end of every 4th bar (mutually exclusive with regular kick on pos 12!)
+      if (isPhraseEnd && pos >= 12) {
+        const tomNotes = ['G2', 'F2', 'D2', 'C2'];
+        inst.kick.triggerAttackRelease(tomNotes[pos - 12], '16n', time, 0.64);
+      } else if (pos % 4 === 0) {
+        // Punchy four-on-the-floor disco kick
         inst.kick.triggerAttackRelease('C2', '16n', time, 0.72);
       }
       // Snappy party claps on beats 2 & 4
@@ -336,11 +353,6 @@ class BgmPlayer {
       if (pos % 2 === 0) {
         const isOff = pos % 4 === 2;
         inst.hat.triggerAttackRelease('32n', time, isOff ? 0.45 : 0.18);
-      }
-      // Playful descending Tom + Clap fill at end of every 4th bar!
-      if (isPhraseEnd && pos >= 12) {
-        const tomNotes = ['G2', 'F2', 'D2', 'C2'];
-        inst.kick.triggerAttackRelease(tomNotes[pos - 12], '16n', time, 0.64);
       }
     }
 
@@ -416,8 +428,13 @@ class BgmPlayer {
       inst.kick.triggerAttackRelease('C2', '8n', time, 0.78);
       audioEngine.triggerSidechainPump(time, 0.24, 0.22);
     }
-    if (this.phase !== 'closed' && (pos === 4 || pos === 12)) {
-      inst.clap.triggerAttackRelease('16n', time, 0.64);
+    // Bar 8 EDM snare buildup fill (mutually exclusive with regular clap on pos 12!)
+    if (this.phase !== 'closed') {
+      if (isPhraseEnd && pos >= 12) {
+        inst.clap.triggerAttackRelease('32n', time, 0.5 + (pos - 12) * 0.08);
+      } else if (pos === 4 || pos === 12) {
+        inst.clap.triggerAttackRelease('16n', time, 0.64);
+      }
     }
     if (this.phase === 'closed' || this.phase === 'revealed' || pos % 2 === 0) {
       const isOff = pos % 4 === 2;
@@ -426,10 +443,6 @@ class BgmPlayer {
         time,
         this.phase === 'closed' ? 0.35 : isOff ? 0.48 : 0.18
       );
-    }
-    // Bar 8 EDM snare buildup fill
-    if (isPhraseEnd && pos >= 12) {
-      inst.clap.triggerAttackRelease('32n', time, 0.5 + (pos - 12) * 0.08);
     }
 
     // Track 2: Sidechain-pumped Driving Club Bass

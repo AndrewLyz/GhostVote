@@ -79,9 +79,11 @@ export function mergeSubmissionsIntoRounds(
   const lockedRoundIds = options?.lockedRoundIds ?? new Set<string>();
   const rng = options?.rng ?? Math.random;
 
-  // Deduplicate by trimmed ownerName (latest updatedAt wins) while retaining uid
+  // Deduplicate by trimmed ownerName (latest updatedAt wins; pending null timestamp is newest!)
   const sortedSubs = [...submissions].sort(
-    (a, b) => (a.updatedAt ?? 0) - (b.updatedAt ?? 0)
+    (a, b) =>
+      (a.updatedAt ?? Number.MAX_SAFE_INTEGER) -
+      (b.updatedAt ?? Number.MAX_SAFE_INTEGER)
   );
   const byOwner = new Map<string, ParticipantSubmission>();
   for (const sub of sortedSubs) {
@@ -127,6 +129,34 @@ export function mergeSubmissionsIntoRounds(
     }
 
     if (lockedRoundIds.has(round.id)) {
+      // Round already has votes: safely update matched option names/owners in-place
+      // without changing option IDs, adding/removing options, or shuffling!
+      const subByUid = new Map(submittedForRound.map((s) => [s.uid, s]));
+      const subByOwner = new Map(submittedForRound.map((s) => [s.owner, s]));
+      let touched = false;
+
+      const updatedOptions = round.options.map((opt) => {
+        const matched =
+          (opt.submissionUid ? subByUid.get(opt.submissionUid) : undefined) ??
+          (opt.owner ? subByOwner.get(opt.owner.trim()) : undefined);
+        if (!matched) return opt;
+        touched = true;
+        importedOptionCount += 1;
+        return {
+          ...opt,
+          name: matched.giftName,
+          owner: matched.owner,
+          submissionUid: matched.uid,
+        };
+      });
+
+      if (touched) {
+        updatedRoundCount += 1;
+        return {
+          ...round,
+          options: disambiguateDuplicateOptionNames(updatedOptions),
+        };
+      }
       skippedLockedRoundCount += 1;
       return round;
     }
