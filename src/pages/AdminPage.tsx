@@ -21,6 +21,7 @@ import {
 import {
   createEvent,
   deleteEvent,
+  deleteSubmission,
   fetchLegacySingleEvent,
   resetEventVotes,
   saveEventSettings,
@@ -28,6 +29,7 @@ import {
   setActiveEvent,
   subscribeAllAggregates,
   subscribeAllBallots,
+  subscribeAllSubmissions,
   subscribeEventsList,
   updateEventControl,
 } from '../services/voteRepository';
@@ -36,11 +38,13 @@ import {
   generateEventId,
   resolveFallbackEventId,
 } from '../domain/events';
+import { mergeSubmissionsIntoRounds } from '../domain/submissions';
 import { getAppRouteUrl } from '../utils/url';
 import type {
   Ballot,
   EventRecord,
   EventSettings,
+  ParticipantSubmission,
   RoundAggregate,
 } from '../domain/types';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
@@ -73,6 +77,7 @@ export function AdminPage() {
     {}
   );
   const [ballots, setBallots] = useState<Ballot[]>([]);
+  const [submissions, setSubmissions] = useState<ParticipantSubmission[]>([]);
   const [activeTab, setActiveTab] = useState<AdminTab>('control');
   const [editorDirty, setEditorDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch | null>(
@@ -133,6 +138,7 @@ export function AdminPage() {
     if (!isFirebaseConfigured || !isAdmin || !selectedEventId) {
       setAggregates({});
       setBallots([]);
+      setSubmissions([]);
       return;
     }
     setDataError(null);
@@ -147,10 +153,18 @@ export function AdminPage() {
       (data) => setBallots(data),
       (err) => setDataError(err.message)
     );
+    const unsubSubs = subscribeAllSubmissions(
+      selectedEventId,
+      (data) => setSubmissions(data),
+      () => {
+        // Non-fatal if rules not yet updated
+      }
+    );
 
     return () => {
       unsubAggs();
       unsubBallots();
+      unsubSubs();
     };
   }, [isAdmin, selectedEventId]);
 
@@ -394,8 +408,32 @@ export function AdminPage() {
                       eventId={selectedEvent.id}
                       settings={selectedEvent}
                       aggregates={aggregates}
+                      submissions={submissions}
                       onUpdateControl={(patch) =>
                         updateEventControl(selectedEvent.id, patch)
+                      }
+                      onImportSubmissions={async () => {
+                        const lockedIds = new Set(
+                          Object.entries(aggregates)
+                            .filter(([, agg]) => agg.voterCount > 0)
+                            .map(([roundId]) => roundId)
+                        );
+                        const merged = mergeSubmissionsIntoRounds(
+                          selectedEvent.rounds,
+                          selectedEvent.participants ?? [],
+                          submissions,
+                          { shuffle: true, lockedRoundIds: lockedIds }
+                        );
+                        await saveEventSettings(selectedEvent.id, {
+                          ...selectedEvent,
+                          rounds: merged.rounds,
+                          participants: merged.participants,
+                          revealGroupByOwner: true,
+                        });
+                        return merged;
+                      }}
+                      onDeleteSubmission={(uid) =>
+                        deleteSubmission(selectedEvent.id, uid)
                       }
                     />
                     <ResetSection

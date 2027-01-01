@@ -27,6 +27,7 @@ import type {
   Ballot,
   EventRecord,
   EventSettings,
+  ParticipantSubmission,
   Phase,
   RevealMode,
   RevealScope,
@@ -414,9 +415,115 @@ export async function updateEventControl(
   });
 }
 
+function parseSubmission(
+  uid: string,
+  data: DocumentData
+): ParticipantSubmission {
+  const rawGifts =
+    data.gifts && typeof data.gifts === 'object'
+      ? (data.gifts as Record<string, unknown>)
+      : {};
+  const gifts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawGifts)) {
+    if (typeof v === 'string') {
+      gifts[k] = v;
+    }
+  }
+  return {
+    uid,
+    ownerName: typeof data.ownerName === 'string' ? data.ownerName : '',
+    gifts,
+    updatedAt: parseTimestamp(data.updatedAt),
+  };
+}
+
+export function subscribeUserSubmission(
+  eventId: string,
+  uid: string,
+  onData: (submission: ParticipantSubmission | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const firestore = requireDb();
+  const ref = doc(firestore, 'events', eventId, 'submissions', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      onData(parseSubmission(uid, snap.data()));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export function subscribeAllSubmissions(
+  eventId: string,
+  onData: (submissions: ParticipantSubmission[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const firestore = requireDb();
+  const colRef = collection(firestore, 'events', eventId, 'submissions');
+  return onSnapshot(
+    colRef,
+    (snap) => {
+      const list: ParticipantSubmission[] = [];
+      snap.forEach((docSnap) => {
+        list.push(parseSubmission(docSnap.id, docSnap.data()));
+      });
+      onData(list);
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function saveUserSubmission(
+  eventId: string,
+  uid: string,
+  ownerName: string,
+  gifts: Record<string, string>
+): Promise<void> {
+  const firestore = requireDb();
+  const activeUser = auth?.currentUser ?? (await ensureAnonymousSignIn());
+  const effectiveUid = activeUser.uid || uid;
+
+  const trimmedOwner = ownerName.trim();
+  if (!trimmedOwner) {
+    throw new Error('請先選擇或輸入你的名字。');
+  }
+
+  const cleanedGifts: Record<string, string> = {};
+  for (const [roundId, giftName] of Object.entries(gifts)) {
+    const trimmed = giftName.trim();
+    if (trimmed) {
+      cleanedGifts[roundId] = trimmed;
+    }
+  }
+
+  if (Object.keys(cleanedGifts).length === 0) {
+    throw new Error('請至少填寫一個輪次的禮物名稱。');
+  }
+
+  const ref = doc(firestore, 'events', eventId, 'submissions', effectiveUid);
+  await setDoc(ref, {
+    ownerName: trimmedOwner,
+    gifts: cleanedGifts,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteSubmission(
+  eventId: string,
+  uid: string
+): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'events', eventId, 'submissions', uid));
+}
+
 async function deleteSubcollectionInBatches(
   eventId: string,
-  subcollectionName: 'ballots' | 'aggregates'
+  subcollectionName: 'ballots' | 'aggregates' | 'submissions'
 ): Promise<void> {
   const firestore = requireDb();
   const snap = await getDocs(
@@ -450,6 +557,7 @@ export async function deleteEvent(eventId: string): Promise<void> {
   await Promise.all([
     deleteSubcollectionInBatches(eventId, 'ballots'),
     deleteSubcollectionInBatches(eventId, 'aggregates'),
+    deleteSubcollectionInBatches(eventId, 'submissions'),
   ]);
   await deleteDoc(doc(firestore, 'events', eventId));
 }

@@ -1,4 +1,4 @@
-export type Phase = 'voting' | 'closed' | 'revealed';
+export type Phase = 'collecting' | 'voting' | 'closed' | 'revealed';
 
 export type EventTheme = 'minimal' | 'party' | 'neon';
 
@@ -77,6 +77,14 @@ export interface Ballot {
   uid: string;
   anonymousCode: string;
   rounds: Record<string, RoundSelections>;
+  updatedAt?: number | null;
+}
+
+export interface ParticipantSubmission {
+  uid: string;
+  ownerName: string;
+  /** roundId -> gift / option name */
+  gifts: Record<string, string>;
   updatedAt?: number | null;
 }
 

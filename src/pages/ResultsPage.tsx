@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FastForward,
+  Gift,
   Loader2,
   Lock,
   Maximize,
@@ -600,6 +601,51 @@ export function ResultsPage() {
           lockViewportHeight ? 'pt-3.5 pb-1' : 'justify-center py-6'
         }`}
       >
+        {/* PHASE: COLLECTING (Secret Gift Self-Submission) */}
+        {settings.phase === 'collecting' && (
+          <div
+            key="phase-collecting"
+            className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center animate-stage-enter"
+          >
+            <div className="space-y-8">
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[var(--tone-amber-badge-bg)] border-[length:var(--border-width)] border-[var(--tone-amber-border)] text-[var(--tone-amber-badge-text)] text-lg font-bold shadow-[var(--shadow-pill)]">
+                <Gift className="w-5 h-5" />
+                秘密登記禮物中
+              </div>
+
+              <div className="space-y-4">
+                <h2 className="gv-heading text-4xl md:text-6xl font-bold leading-tight tracking-tight text-[var(--text-strong)]">
+                  掃碼偷偷登記你準備的禮物！
+                </h2>
+                <p className="text-lg md:text-xl text-[var(--text-secondary)] leading-relaxed">
+                  大家在自己手機上填寫各輪禮物名稱，彼此完全看不到內容，開票時將自動歸戶揭曉冠軍！
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center justify-center glass-card p-6 sm:p-8 md:p-12 space-y-6">
+              <div className="bg-[#FFFFFF] p-5 sm:p-6 rounded-2xl border-[length:var(--border-width)] border-[var(--border-strong)] shadow-[var(--shadow-control)] w-full max-w-[300px]">
+                <QRCodeSVG
+                  value={votingUrl}
+                  size={256}
+                  style={{ width: '100%', height: 'auto' }}
+                  level="M"
+                  bgColor="#FFFFFF"
+                  fgColor="#131312"
+                />
+              </div>
+              <div className="text-center space-y-1.5">
+                <p className="gv-heading text-2xl font-bold text-[var(--text-strong)]">
+                  掃碼秘密登記禮物
+                </p>
+                <p className="text-sm text-[var(--text-secondary)] font-mono break-all">
+                  {votingUrl}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* PHASE: VOTING */}
         {settings.phase === 'voting' && currentRound && (
           <div

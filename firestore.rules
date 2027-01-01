@@ -19,6 +19,10 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/events/$(eventId)).data.phase == 'voting';
     }
 
+    function isEventCollectingPhase(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data.phase == 'collecting';
+    }
+
     // 舊版單一活動設定：僅供主持人讀取以支援一鍵匯入新多活動架構
     match /config/settings {
       allow read: if isAdmin();
@@ -30,6 +34,20 @@ service cloud.firestore {
       // 活動設定與狀態全場公開可讀，僅主持人可建立、修改與刪除
       allow read: if true;
       allow write: if isAdmin();
+
+      // 秘密禮物登記（參與者自助盲填）：
+      // - 一般參與者只能讀取 (get) 與寫入自己的 submissions/{uid}（且僅限 collecting 階段）
+      // - 嚴格禁止一般參與者 list 或讀取他人的禮物登記，100% 防劇透
+      // - 僅主持人可 list 全部登記進度、修字或刪除
+      match /submissions/{uid} {
+        allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+        allow list: if isAdmin();
+        allow create, update: if isAdmin()
+          || (isSignedIn()
+            && request.auth.uid == uid
+            && isEventCollectingPhase(eventId));
+        allow delete: if isAdmin();
+      }
 
       // 該活動的個人匿名票軌：
       // - 一般投票者只能讀取 (get) 與寫入自己的 ballots/{uid}

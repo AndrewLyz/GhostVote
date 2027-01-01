@@ -21,8 +21,10 @@ import {
   subscribeAuthState,
 } from '../services/firebase';
 import {
+  saveUserSubmission,
   subscribeAllAggregates,
   subscribeUserBallot,
+  subscribeUserSubmission,
   submitRoundBallot,
 } from '../services/voteRepository';
 import { useResolvedEvent } from '../hooks/useResolvedEvent';
@@ -46,11 +48,13 @@ import { fireVoteSuccessConfetti } from '../utils/confetti';
 import type {
   Ballot,
   CategoryConfig,
+  ParticipantSubmission,
   RoundAggregate,
   RoundSelections,
 } from '../domain/types';
 import { EventNotFoundNotice } from '../components/EventNotFoundNotice';
 import { FirebaseSetupNotice } from '../components/FirebaseSetupNotice';
+import { GiftSubmissionPanel } from '../components/GiftSubmissionPanel';
 import { GlassModal } from '../components/GlassModal';
 import { ParticipantAvatar } from '../components/ParticipantAvatar';
 import { ResultBarList } from '../components/ResultBarList';
@@ -71,6 +75,9 @@ export function VotePage() {
   });
 
   const [ballot, setBallot] = useState<Ballot | null>(null);
+  const [submission, setSubmission] = useState<ParticipantSubmission | null>(
+    null
+  );
   const [aggregates, setAggregates] = useState<Record<string, RoundAggregate>>(
     {}
   );
@@ -129,9 +136,24 @@ export function VotePage() {
   useEffect(() => {
     if (!eventId || !uid || !isFirebaseConfigured) {
       setBallot(null);
+      setSubmission(null);
       return;
     }
-    return subscribeUserBallot(eventId, uid, (data) => setBallot(data));
+    const unsubBallot = subscribeUserBallot(eventId, uid, (data) =>
+      setBallot(data)
+    );
+    const unsubSub = subscribeUserSubmission(
+      eventId,
+      uid,
+      (data) => setSubmission(data),
+      () => {
+        // Non-fatal if rules not yet published
+      }
+    );
+    return () => {
+      unsubBallot();
+      unsubSub();
+    };
   }, [eventId, uid]);
 
   const currentRound = settings?.rounds[settings.currentRoundIndex];
@@ -417,18 +439,22 @@ export function VotePage() {
 
               <span
                 className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border-[length:var(--border-width)] tabular-nums shadow-[var(--shadow-pill)] ${
-                  settings.phase === 'voting'
-                    ? 'bg-[var(--tone-sage-badge-bg)] text-[var(--tone-sage-badge-text)] border-[var(--tone-sage-border)]'
-                    : settings.phase === 'closed'
-                      ? 'bg-[var(--tone-amber-badge-bg)] text-[var(--tone-amber-badge-text)] border-[var(--tone-amber-border)]'
-                      : 'bg-[var(--pill-active-bg)] text-[var(--text-strong)] border-[var(--pill-active-border)]'
+                  settings.phase === 'collecting'
+                    ? 'bg-[var(--tone-amber-badge-bg)] text-[var(--tone-amber-badge-text)] border-[var(--tone-amber-border)]'
+                    : settings.phase === 'voting'
+                      ? 'bg-[var(--tone-sage-badge-bg)] text-[var(--tone-sage-badge-text)] border-[var(--tone-sage-border)]'
+                      : settings.phase === 'closed'
+                        ? 'bg-[var(--tone-amber-badge-bg)] text-[var(--tone-amber-badge-text)] border-[var(--tone-amber-border)]'
+                        : 'bg-[var(--pill-active-bg)] text-[var(--text-strong)] border-[var(--pill-active-border)]'
                 }`}
               >
-                {settings.phase === 'voting'
-                  ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
-                  : settings.phase === 'closed'
-                    ? '投票已截止'
-                    : '開票結果'}
+                {settings.phase === 'collecting'
+                  ? '秘密登記中'
+                  : settings.phase === 'voting'
+                    ? `第 ${settings.currentRoundIndex + 1} / ${settings.rounds.length} 輪`
+                    : settings.phase === 'closed'
+                      ? '投票已截止'
+                      : '開票結果'}
               </span>
             </div>
           </div>
@@ -470,6 +496,19 @@ export function VotePage() {
 
       {/* Main Content */}
       <main className="relative z-10 flex-1 px-4 py-6 max-w-lg w-full mx-auto">
+        {settings.phase === 'collecting' && eventId && uid && (
+          <GiftSubmissionPanel
+            settings={settings}
+            existingSubmission={submission}
+            onTapOption={() => audio.sfx.optionTap(true)}
+            onSubmit={async (ownerName, gifts) => {
+              await saveUserSubmission(eventId, uid, ownerName, gifts);
+              fireVoteSuccessConfetti(activeTheme);
+              audio.sfx.voteSuccess();
+            }}
+          />
+        )}
+
         {settings.phase === 'voting' && currentRound && (
           <div key={`voting-${currentRound.id}`} className="animate-stage-enter">
             {hasVotedCurrentRound ? (

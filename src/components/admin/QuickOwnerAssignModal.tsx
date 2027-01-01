@@ -88,37 +88,52 @@ export function QuickOwnerAssignModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {round.options.map((opt, optIndex) => (
-                    <div
-                      key={opt.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/30 border border-white/[0.06]"
-                    >
-                      <span
-                        title={opt.name}
-                        className="text-xs text-[#EEEDE8] truncate flex-1"
+                  {round.options.map((opt, optIndex) => {
+                    const usedInRound = new Set(
+                      round.options
+                        .filter((other) => other.id !== opt.id)
+                        .map((other) => other.owner?.trim())
+                        .filter(Boolean)
+                    );
+                    const sortedParticipants = [
+                      ...participants.filter((p) => !usedInRound.has(p)),
+                      ...participants.filter((p) => usedInRound.has(p)),
+                    ];
+
+                    return (
+                      <div
+                        key={opt.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/30 border border-white/[0.06]"
                       >
-                        {opt.name}
-                      </span>
-                      <select
-                        aria-label={`${opt.name} 的歸屬人`}
-                        value={opt.owner ?? ''}
-                        onChange={(e) =>
-                          onAssignOwner(roundIndex, optIndex, e.target.value)
-                        }
-                        className="px-2.5 py-1 rounded-md bg-[#1C1C1A] border border-white/[0.1] focus:border-[#74A07D] focus:outline-none text-xs text-[#F6F5F0] max-w-[125px]"
-                      >
-                        <option value="">未指定</option>
-                        {participants.map((person) => (
-                          <option key={person} value={person}>
-                            {person}
-                          </option>
-                        ))}
-                        {opt.owner && !participants.includes(opt.owner) && (
-                          <option value={opt.owner}>{opt.owner}</option>
-                        )}
-                      </select>
-                    </div>
-                  ))}
+                        <span
+                          title={opt.name}
+                          className="text-xs text-[#EEEDE8] truncate flex-1"
+                        >
+                          {opt.name}
+                        </span>
+                        <select
+                          aria-label={`${opt.name} 的歸屬人`}
+                          value={opt.owner ?? ''}
+                          onChange={(e) =>
+                            onAssignOwner(roundIndex, optIndex, e.target.value)
+                          }
+                          className="px-2.5 py-1 rounded-md bg-[#1C1C1A] border border-white/[0.1] focus:border-[#74A07D] focus:outline-none text-xs text-[#F6F5F0] max-w-[140px]"
+                        >
+                          <option value="">未指定</option>
+                          {sortedParticipants.map((person) => (
+                            <option key={person} value={person}>
+                              {usedInRound.has(person)
+                                ? `${person}（本輪已配）`
+                                : person}
+                            </option>
+                          ))}
+                          {opt.owner && !participants.includes(opt.owner) && (
+                            <option value={opt.owner}>{opt.owner}</option>
+                          )}
+                        </select>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}

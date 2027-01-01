@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
   BarChart2,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Clock,
   ExternalLink,
   Eye,
   Flame,
+  Gift,
+  Loader2,
   Lock,
   Music,
   Play,
@@ -13,6 +19,7 @@ import {
   Shuffle,
   Sparkles,
   Timer,
+  Trash2,
   Users,
   Volume2,
   VolumeX,
@@ -25,11 +32,18 @@ import {
   resolveGroupByOwner,
   resolveRevealScope,
 } from '../../domain/reveal';
+import {
+  summarizeSubmissionProgress,
+  type MergeSubmissionsResult,
+} from '../../domain/submissions';
+import { resolveAvatarUrl } from '../../utils/avatarImage';
 import { GlassModal } from '../GlassModal';
+import { ParticipantAvatar } from '../ParticipantAvatar';
 import { ThemeSelectorCard } from './ThemeSelectorCard';
 import { getAppRouteUrl } from '../../utils/url';
 import type {
   EventSettings,
+  ParticipantSubmission,
   Phase,
   RevealChartMode,
   RevealScope,
@@ -60,17 +74,54 @@ interface ControlPanelSectionProps {
   eventId: string;
   settings: EventSettings;
   aggregates: Record<string, RoundAggregate>;
+  submissions?: ParticipantSubmission[];
   onUpdateControl: (patch: ControlPatch) => Promise<void>;
+  onImportSubmissions?: () => Promise<MergeSubmissionsResult>;
+  onDeleteSubmission?: (uid: string) => Promise<void>;
 }
 
 export function ControlPanelSection({
   eventId,
   settings,
   aggregates,
+  submissions = [],
   onUpdateControl,
+  onImportSubmissions,
+  onDeleteSubmission,
 }: ControlPanelSectionProps) {
   const [busy, setBusy] = useState(false);
   const [confirmBackToVoting, setConfirmBackToVoting] = useState(false);
+  const [importingSubs, setImportingSubs] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [showSubDetails, setShowSubDetails] = useState(false);
+
+  const subSummary = summarizeSubmissionProgress(
+    settings.participants ?? [],
+    submissions,
+    settings.rounds
+  );
+
+  const handleImportSubmissions = async () => {
+    if (!onImportSubmissions || importingSubs) return;
+    setImportingSubs(true);
+    setImportNotice(null);
+    try {
+      const res = await onImportSubmissions();
+      setImportNotice(
+        `已匯入 ${res.importedOptionCount} 件禮物至 ${res.updatedRoundCount} 個輪次並完成自動歸戶與洗牌！${
+          res.skippedLockedRoundCount > 0
+            ? `（已略過 ${res.skippedLockedRoundCount} 個已有票數之輪次）`
+            : ''
+        }`
+      );
+    } catch (err) {
+      setImportNotice(
+        err instanceof Error ? err.message : '匯入失敗，請重試。'
+      );
+    } finally {
+      setImportingSubs(false);
+    }
+  };
 
   const runAction = async (patch: ControlPatch) => {
     setBusy(true);
@@ -340,19 +391,43 @@ export function ControlPanelSection({
           </a>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlePhaseChange('collecting')}
+            className={`p-4 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
+              settings.phase === 'collecting'
+                ? 'bg-[#D4A459]/20 border-[#D4A459] ring-1 ring-[#D4A459]/50 text-[#F6F5F0]'
+                : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Gift className="w-4 h-4 text-[#E3B873]" />
+                秘密登記禮物
+              </div>
+              {settings.phase === 'collecting' && (
+                <span className="px-2 py-0.5 rounded-full bg-[#D4A459]/25 text-[#E3B873] text-[10px] font-semibold">
+                  目前階段
+                </span>
+              )}
+            </div>
+            <p className="text-xs opacity-80">參與者手機各自偷填禮物與歸戶</p>
+          </button>
+
           <button
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('voting')}
-            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
+            className={`p-4 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'voting'
                 ? 'bg-[#74A07D]/20 border-[#74A07D] ring-1 ring-[#74A07D]/50 text-[#F6F5F0]'
                 : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-base font-semibold">
+              <div className="flex items-center gap-2 text-sm font-semibold">
                 <Play className="w-4 h-4 text-[#92BD9A]" />
                 投票進行中
               </div>
@@ -369,14 +444,14 @@ export function ControlPanelSection({
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('closed')}
-            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
+            className={`p-4 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'closed'
                 ? 'bg-[#D4A459]/20 border-[#D4A459] ring-1 ring-[#D4A459]/50 text-[#F6F5F0]'
                 : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-base font-semibold">
+              <div className="flex items-center gap-2 text-sm font-semibold">
                 <Lock className="w-4 h-4 text-[#E3B873]" />
                 全部截止（鎖定）
               </div>
@@ -393,14 +468,14 @@ export function ControlPanelSection({
             type="button"
             disabled={busy}
             onClick={() => handlePhaseChange('revealed')}
-            className={`p-5 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
+            className={`p-4 rounded-2xl border text-left space-y-2 transition-all active:scale-[0.99] ${
               settings.phase === 'revealed'
                 ? 'bg-[#D67A6A]/20 border-[#D67A6A] ring-1 ring-[#D67A6A]/50 text-[#F6F5F0]'
                 : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.18] text-[#A5A29A]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-base font-semibold">
+              <div className="flex items-center gap-2 text-sm font-semibold">
                 <Sparkles className="w-4 h-4 text-[#E59789]" />
                 進入統一開票
               </div>
@@ -414,6 +489,174 @@ export function ControlPanelSection({
           </button>
         </div>
       </div>
+
+      {/* Secret Gift Self-Submission Progress & One-Click Auto-Import */}
+      {(settings.phase === 'collecting' || submissions.length > 0) && (
+        <div className="glass-card rounded-2xl p-6 space-y-4 border-[#D4A459]/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-medium text-[#F6F5F0] flex items-center gap-2">
+                <Gift className="w-4 h-4 text-[#E3B873]" />
+                參與者秘密登記進度（自動歸戶）
+              </h3>
+              <p className="text-xs text-[#A5A29A] mt-0.5 tabular-nums">
+                已登記{' '}
+                <strong className="text-[#92BD9A] font-mono">
+                  {subSummary.submittedOwners.length}
+                </strong>{' '}
+                人（共 {subSummary.totalSubmittedGifts} 件禮物）
+                {settings.participants && settings.participants.length > 0
+                  ? ` ／ 預設名單 ${settings.participants.length} 人`
+                  : ''}
+              </p>
+            </div>
+
+            {onImportSubmissions && (
+              <button
+                type="button"
+                disabled={importingSubs || subSummary.totalSubmittedGifts === 0}
+                onClick={handleImportSubmissions}
+                className="px-4 py-2.5 rounded-xl bg-[#74A07D] hover:bg-[#84B08D] text-[#131312] disabled:bg-white/[0.06] disabled:text-[#74716A] text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors"
+              >
+                {importingSubs ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                一鍵匯入各輪並自動歸戶（隨機洗牌）
+              </button>
+            )}
+          </div>
+
+          {importNotice && (
+            <div className="p-3 rounded-xl bg-[#74A07D]/15 border border-[#74A07D]/40 text-xs text-[#92BD9A]">
+              {importNotice}
+            </div>
+          )}
+
+          {/* Submitted vs Missing Pills */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl bg-white/[0.02] border border-white/[0.07] p-3.5 space-y-2">
+              <p className="text-[#92BD9A] font-medium flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                已登記（{subSummary.submittedOwners.length}）
+              </p>
+              {subSummary.submittedOwners.length === 0 ? (
+                <p className="text-[#74716A]">尚無人送出登記</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {subSummary.submittedOwners.map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full glass-pill text-[#EEEDE8]"
+                    >
+                      <ParticipantAvatar
+                        name={name}
+                        src={resolveAvatarUrl(
+                          name,
+                          settings.participantAvatars
+                        )}
+                        size="xs"
+                      />
+                      <span>{name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-white/[0.02] border border-white/[0.07] p-3.5 space-y-2">
+              <p className="text-[#E3B873] font-medium flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                尚未登記（{subSummary.missingOwners.length}）
+              </p>
+              {subSummary.missingOwners.length === 0 ? (
+                <p className="text-[#92BD9A]">
+                  {settings.participants && settings.participants.length > 0
+                    ? '全員皆已登記完成！'
+                    : '未設定名單（自由輸入模式）'}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {subSummary.missingOwners.map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-[#D4A459]/10 border border-[#D4A459]/30 text-[#E3B873]"
+                    >
+                      <ParticipantAvatar
+                        name={name}
+                        src={resolveAvatarUrl(
+                          name,
+                          settings.participantAvatars
+                        )}
+                        size="xs"
+                      />
+                      <span>{name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Submission Details for Host Inspection / Cleanup */}
+          {submissions.length > 0 && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSubDetails((v) => !v)}
+                className="text-xs text-[#A5A29A] hover:text-[#F6F5F0] inline-flex items-center gap-1"
+              >
+                {showSubDetails ? '收合登記明細' : '檢視全部登記明細（僅主持人可見）'}
+                {showSubDetails ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+
+              {showSubDetails && (
+                <div className="mt-2.5 space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {submissions.map((sub) => (
+                    <div
+                      key={sub.uid}
+                      className="rounded-xl bg-black/30 border border-white/[0.07] p-3 flex items-start justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="font-semibold text-[#F6F5F0]">
+                          {sub.ownerName}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 text-[11px] text-[#A5A29A]">
+                          {settings.rounds.map((r, idx) =>
+                            sub.gifts[r.id]?.trim() ? (
+                              <span
+                                key={r.id}
+                                className="px-2 py-0.5 rounded bg-white/[0.05] text-[#EEEDE8]"
+                              >
+                                R{idx + 1}: {sub.gifts[r.id]}
+                              </span>
+                            ) : null
+                          )}
+                        </div>
+                      </div>
+                      {onDeleteSubmission && (
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteSubmission(sub.uid)}
+                          title="刪除此筆誤填登記"
+                          className="p-1.5 rounded-lg hover:bg-white/[0.08] text-[#74716A] hover:text-[#E59789] shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Round switcher */}
       <div className="glass-card rounded-2xl p-6 space-y-4">

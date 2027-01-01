@@ -26,6 +26,7 @@ import {
   syncRoundToOthers,
   type RoundSyncMode,
 } from '../../domain/defaults';
+import { parseBulkOptionsText } from '../../domain/submissions';
 import { validateEventSettings } from '../../domain/voting';
 import {
   compressAvatarFile,
@@ -131,6 +132,8 @@ export function RoundEditorSection({
   const [syncSourceIndex, setSyncSourceIndex] = useState<number | null>(null);
   const [participantInput, setParticipantInput] = useState('');
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
+  const [bulkRoundId, setBulkRoundId] = useState<string | null>(null);
+  const [bulkText, setBulkText] = useState('');
   const [uploadingAvatarFor, setUploadingAvatarFor] = useState<string | null>(
     null
   );
@@ -737,31 +740,105 @@ export function RoundEditorSection({
 
                   {/* Options */}
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-medium uppercase tracking-wider text-[#A5A29A] tabular-nums">
                         共用候選名單（{round.options.length}）
                       </h4>
                       {!locked && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRound(roundIndex, (r) => ({
-                              ...r,
-                              options: [
-                                ...r.options,
-                                {
-                                  id: createId('opt'),
-                                  name: `候選項 ${r.options.length + 1}`,
-                                },
-                              ],
-                            }))
-                          }
-                          className="text-xs text-[#92BD9A] hover:underline flex items-center gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> 新增候選項
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBulkRoundId((cur) =>
+                                cur === round.id ? null : round.id
+                              );
+                              setBulkText('');
+                            }}
+                            className="text-xs text-[#E3B873] hover:underline"
+                          >
+                            {bulkRoundId === round.id
+                              ? '取消批量輸入'
+                              : '批量貼上 / 語音匯入'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateRound(roundIndex, (r) => ({
+                                ...r,
+                                options: [
+                                  ...r.options,
+                                  {
+                                    id: createId('opt'),
+                                    name: `候選項 ${r.options.length + 1}`,
+                                  },
+                                ],
+                              }))
+                            }
+                            className="text-xs text-[#92BD9A] hover:underline flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> 新增候選項
+                          </button>
+                        </div>
                       )}
                     </div>
+
+                    {!locked && bulkRoundId === round.id && (
+                      <div className="p-3.5 rounded-xl bg-black/35 border border-[#D4A459]/35 space-y-2.5">
+                        <p className="text-[11px] text-[#A5A29A]">
+                          一行輸入一個禮物名稱（或用逗號／頓號分隔，可直接用手機語音輸入）：
+                        </p>
+                        <textarea
+                          rows={4}
+                          value={bulkText}
+                          onChange={(e) => setBulkText(e.target.value)}
+                          placeholder={'紅色保溫杯\n造型頸枕\n辣椒醬禮盒'}
+                          className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/[0.1] focus:border-[#74A07D] focus:outline-none text-xs text-[#F6F5F0]"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const names = parseBulkOptionsText(bulkText);
+                              if (names.length === 0) return;
+                              updateRound(roundIndex, (r) => ({
+                                ...r,
+                                options: names.map((name) => ({
+                                  id: createId('opt'),
+                                  name,
+                                })),
+                              }));
+                              setBulkRoundId(null);
+                              setBulkText('');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#D4A459]/20 border border-[#D4A459]/45 text-[#E3B873] text-xs font-medium"
+                          >
+                            取代本輪名單
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const names = parseBulkOptionsText(bulkText);
+                              if (names.length === 0) return;
+                              updateRound(roundIndex, (r) => ({
+                                ...r,
+                                options: [
+                                  ...r.options,
+                                  ...names.map((name) => ({
+                                    id: createId('opt'),
+                                    name,
+                                  })),
+                                ],
+                              }));
+                              setBulkRoundId(null);
+                              setBulkText('');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#74A07D] text-[#131312] text-xs font-semibold"
+                          >
+                            附加至本輪
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {round.options.map((option, optIdx) => (
