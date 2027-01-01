@@ -83,6 +83,15 @@ export function TallyResultCard({
 
   const lastIndex = timeline.length - 1;
   const [frameIndex, setFrameIndex] = useState<number>(animate ? 0 : lastIndex);
+  const [bubbleProgress, setBubbleProgress] = useState<{
+    openedVotes: number;
+    totalVotes: number;
+    finished: boolean;
+  }>({
+    openedVotes: animate ? 0 : timeline[lastIndex]?.totalVotes ?? 0,
+    totalVotes: timeline[lastIndex]?.totalVotes ?? 0,
+    finished: !animate,
+  });
   const onTickRef = useRef(onTick);
   onTickRef.current = onTick;
   const onFinishedRef = useRef(onFinished);
@@ -193,15 +202,26 @@ export function TallyResultCard({
         </div>
 
         <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
-          {animate && !isFinished ? (
+          {(isBubbleMode ? !bubbleProgress.finished : animate && !isFinished) ? (
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--tone-amber-badge-bg)] border border-[var(--tone-amber-border)] text-[var(--tone-amber-badge-text)] font-semibold">
               <span className="w-2 h-2 rounded-full bg-[var(--tone-amber)] animate-pulse" />
-              開票中 {currentFrame.openedVotes} / {currentFrame.totalVotes} 票
+              開票中{' '}
+              {isBubbleMode
+                ? bubbleProgress.openedVotes
+                : currentFrame.openedVotes}{' '}
+              /{' '}
+              {isBubbleMode
+                ? bubbleProgress.totalVotes
+                : currentFrame.totalVotes}{' '}
+              票
             </span>
           ) : (
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--tone-sage-badge-bg)] border border-[var(--tone-sage-border)] text-[var(--tone-sage-badge-text)] font-semibold">
-              已開完 · 共 {currentFrame.totalVotes} 票（累計{' '}
-              {aggregate?.voterCount ?? 0} 人次）
+              已開完 · 共{' '}
+              {isBubbleMode
+                ? bubbleProgress.totalVotes
+                : currentFrame.totalVotes}{' '}
+              票（累計 {aggregate?.voterCount ?? 0} 人次）
             </span>
           )}
         </div>
@@ -222,6 +242,9 @@ export function TallyResultCard({
           participantAvatars={participantAvatars}
           animationKey={animationKey}
           onTick={onTick}
+          onProgress={(openedVotes, totalVotes, finished) =>
+            setBubbleProgress({ openedVotes, totalVotes, finished })
+          }
           onOvertake={onOvertake}
           onFinished={onFinished}
           onSwitchToBarView={onSwitchToBarView}

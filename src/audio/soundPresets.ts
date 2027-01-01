@@ -170,14 +170,17 @@ export function playCountdownTick(
  * Slot-machine / wheel-of-fortune playful pentatonic bounce + suspense heartbeat near the end.
  */
 export function playTallyTick(theme: EventTheme, progress01: number): void {
-  const inst = audioEngine.getSfxInstruments();
-  if (!inst) return;
-
   const nowMs = performance.now();
   if (nowMs - lastTallyTickAt < 60) return;
   lastTallyTickAt = nowMs;
 
   const clamped = Math.max(0, Math.min(1, progress01));
+  if (audioEngine.playSampleSfx(theme, 'tick', 0.92 + clamped * 0.32)) {
+    return;
+  }
+
+  const inst = audioEngine.getSfxInstruments();
+  if (!inst) return;
   const noteIdx = Math.min(
     TALLY_PENTATONIC_NOTES.length - 1,
     Math.floor(clamped * TALLY_PENTATONIC_NOTES.length)
@@ -203,6 +206,10 @@ export function playTallyTick(theme: EventTheme, progress01: number): void {
  * Playful bouncy bump + rising sparkle swoosh when a contender steals the #1 C-spot!
  */
 export function playOvertakeClash(theme: EventTheme): void {
+  if (audioEngine.playSampleSfx(theme, 'tap', 1.25)) {
+    return;
+  }
+
   const inst = audioEngine.getSfxInstruments();
   if (!inst) return;
   const now = audioEngine.safeNow();

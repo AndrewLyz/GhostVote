@@ -44,6 +44,7 @@ interface BubbleClashStageProps {
   participantAvatars?: Record<string, string>;
   animationKey: string;
   onTick?: (progress01: number) => void;
+  onProgress?: (openedVotes: number, totalVotes: number, finished: boolean) => void;
   onOvertake?: () => void;
   onFinished?: () => void;
   onSwitchToBarView?: () => void;
@@ -63,6 +64,7 @@ export function BubbleClashStage({
   participantAvatars,
   animationKey,
   onTick,
+  onProgress,
   onOvertake,
   onFinished,
   onSwitchToBarView,
@@ -131,6 +133,8 @@ export function BubbleClashStage({
 
   const onTickRef = useRef(onTick);
   onTickRef.current = onTick;
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
   const onOvertakeRef = useRef(onOvertake);
   onOvertakeRef.current = onOvertake;
   const onFinishedRef = useRef(onFinished);
@@ -224,6 +228,14 @@ export function BubbleClashStage({
   const currentFrame = timeline[Math.min(frameIndex, lastIndex)];
   const isFinished = frameIndex >= lastIndex;
   isFinalRef.current = isFinished;
+
+  useEffect(() => {
+    onProgressRef.current?.(
+      currentFrame.openedVotes,
+      currentFrame.totalVotes,
+      isFinished
+    );
+  }, [currentFrame.openedVotes, currentFrame.totalVotes, isFinished]);
 
   // ALL participants enter the pool together (no 8/10 cap!)
   const allItems = useMemo(

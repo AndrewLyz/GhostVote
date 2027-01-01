@@ -236,19 +236,23 @@ export function AdminPage() {
               {selectedEvent && (
                 <span
                   className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ${
-                    selectedEvent.phase === 'voting'
-                      ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
-                      : selectedEvent.phase === 'closed'
-                        ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
-                        : 'bg-[#D67A6A]/15 border-[#D67A6A]/40 text-[#E59789]'
+                    selectedEvent.phase === 'collecting'
+                      ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
+                      : selectedEvent.phase === 'voting'
+                        ? 'bg-[#74A07D]/15 border-[#74A07D]/40 text-[#92BD9A]'
+                        : selectedEvent.phase === 'closed'
+                          ? 'bg-[#D4A459]/15 border-[#D4A459]/40 text-[#E3B873]'
+                          : 'bg-[#D67A6A]/15 border-[#D67A6A]/40 text-[#E59789]'
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                  {selectedEvent.phase === 'voting'
-                    ? `投票中 · 第 ${selectedEvent.currentRoundIndex + 1} 輪`
-                    : selectedEvent.phase === 'closed'
-                      ? '已截止'
-                      : '開票中'}
+                  {selectedEvent.phase === 'collecting'
+                    ? '秘密登記中'
+                    : selectedEvent.phase === 'voting'
+                      ? `投票中 · 第 ${selectedEvent.currentRoundIndex + 1} 輪`
+                      : selectedEvent.phase === 'closed'
+                        ? '已截止'
+                        : '開票中'}
                 </span>
               )}
             </div>
